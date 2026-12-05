@@ -236,6 +236,41 @@ function standardizeHorizontalAngles180(data: IesData): void {
   );
 }
 
+// Returns whether the IES data is a full Type C horizontal sweep that is only
+// missing its closing 360 degree plane, e.g. 0/90/180/270. If the gap to 360
+// degrees is larger than the preceding step then other planes are missing too,
+// and the sweep can't be closed without making up data.
+function isMissingHorizontalAngle360(data: IesData): boolean {
+  const { goniometerType, horizontalAngles } = data.photometricData;
+  const lastAngle = horizontalAngles[horizontalAngles.length - 1];
+  const lastStep = lastAngle - horizontalAngles[horizontalAngles.length - 2];
+
+  // Allow for angles that were rounded when written, e.g. 360/11 degree steps
+  const tolerance = 0.1;
+
+  return (
+    goniometerType === 1 &&
+    horizontalAngles[0] === 0 &&
+    lastAngle < 360 &&
+    360 - lastAngle <= lastStep + tolerance
+  );
+}
+
+// Standardizes IES data that is missing the closing plane of a full horizontal
+// sweep by adding the 360 degree plane, which is the same direction as the 0
+// degree plane. LM-63-2002 (section 5.18) requires Type C horizontal angles to
+// start at 0 and end at 0, 90, 180 or 360. EULUMDAT (LDT) omits the 360 degree
+// plane of a full sweep, and some converted files appear to carry over those
+// planes directly.
+function standardizeHorizontalAngles360(data: IesData): void {
+  if (data.photometricData.candela.length === 0) {
+    throw Error("iesna: incomplete candela data");
+  }
+
+  data.photometricData.horizontalAngles.push(360);
+  data.photometricData.candela.push(data.photometricData.candela[0]);
+}
+
 // Some IES documents contain incomplete horizontal angles. This includes
 // documents that only sweep 90 degrees horizontal and others that only contain
 // a single horizontal sweep. This function standardizes the passed IES document
@@ -252,6 +287,8 @@ function standardizeHorizontalAngles(data: IesData): void {
     standardizeHorizontalAngles90(data);
   } else if (lastHorizontalAngle === 180) {
     standardizeHorizontalAngles180(data);
+  } else if (isMissingHorizontalAngle360(data)) {
+    standardizeHorizontalAngles360(data);
   } else if (lastHorizontalAngle !== 360) {
     throw Error(
       `iesna: final horizontal angle is ${lastHorizontalAngle}, expected 0/90/180/360`,
