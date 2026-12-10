@@ -17,6 +17,7 @@ import threeLobeVee from "./three-lobe-vee";
 import tightFocused from "./tight-focused";
 import topPost from "./top-post";
 import trapezoid from "./trapezoid";
+import typeC90270 from "./type-c-90-270";
 import umbrella from "./umbrella";
 import xArrow from "./x-arrow";
 import xArrowDiffuse from "./x-arrow-diffuse";
@@ -42,6 +43,7 @@ export default [
   tightFocused,
   topPost,
   trapezoid,
+  typeC90270,
   umbrella,
   xArrowDiffuse,
   xArrowSoft,
