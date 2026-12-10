@@ -18,6 +18,7 @@ import tightFocused from "./tight-focused";
 import topPost from "./top-post";
 import trapezoid from "./trapezoid";
 import typeC0270 from "./type-c-0-270";
+import typeC90270 from "./type-c-90-270";
 import umbrella from "./umbrella";
 import xArrow from "./x-arrow";
 import xArrowDiffuse from "./x-arrow-diffuse";
@@ -44,6 +45,7 @@ export default [
   topPost,
   trapezoid,
   typeC0270,
+  typeC90270,
   umbrella,
   xArrowDiffuse,
   xArrowSoft,
