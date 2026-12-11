@@ -236,15 +236,27 @@ function standardizeHorizontalAngles180(data: IesData): void {
   );
 }
 
+// Standardizes IES data that spans 0 to 270 degrees by adding the 360 degree
+// plane, which is the same direction as the 0 degree plane. LM-63-2002
+// (section 5.18) requires Type C horizontal angles to start at 0 and end at 0,
+// 90, 180 or 360. EULUMDAT (LDT) omits the 360 degree plane of a full sweep,
+// and some converted files appear to carry over those planes directly.
+function standardizeHorizontalAngles360(data: IesData): void {
+  if (data.photometricData.candela.length === 0) {
+    throw Error("iesna: incomplete candela data");
+  }
+
+  data.photometricData.horizontalAngles.push(360);
+  data.photometricData.candela.push(data.photometricData.candela[0]);
+}
+
 // Some IES documents contain incomplete horizontal angles. This includes
 // documents that only sweep 90 degrees horizontal and others that only contain
 // a single horizontal sweep. This function standardizes the passed IES document
 // to include a complete 360 degree horizontal sweep.
 function standardizeHorizontalAngles(data: IesData): void {
-  const lastHorizontalAngle =
-    data.photometricData.horizontalAngles[
-      data.photometricData.horizontalAngles.length - 1
-    ];
+  const { goniometerType, horizontalAngles } = data.photometricData;
+  const lastHorizontalAngle = horizontalAngles[horizontalAngles.length - 1];
 
   if (lastHorizontalAngle === 0) {
     standardizeHorizontalAngles0(data);
@@ -252,6 +264,12 @@ function standardizeHorizontalAngles(data: IesData): void {
     standardizeHorizontalAngles90(data);
   } else if (lastHorizontalAngle === 180) {
     standardizeHorizontalAngles180(data);
+  } else if (
+    goniometerType === 1 &&
+    horizontalAngles[0] === 0 &&
+    lastHorizontalAngle === 270
+  ) {
+    standardizeHorizontalAngles360(data);
   } else if (lastHorizontalAngle !== 360) {
     throw Error(
       `iesna: final horizontal angle is ${lastHorizontalAngle}, expected 0/90/180/360`,
