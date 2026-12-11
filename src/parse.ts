@@ -236,15 +236,67 @@ function standardizeHorizontalAngles180(data: IesData): void {
   );
 }
 
+// Standardizes IES data that spans 90 to 270 degrees by reflecting samples
+// about the 90-270 degree photometric plane. LM-63-1995 allowed this layout
+// for Type C photometry. LM-63-2002 removed it, but files that declare
+// LM-63-1995 still use it.
+function standardizeHorizontalAngles270(data: IesData): void {
+  const { horizontalAngles, candela } = data.photometricData;
+  const leftIndices: number[] = [];
+  const rightIndices: number[] = [];
+
+  for (let i = 0; i < horizontalAngles.length; i++) {
+    if (horizontalAngles[i] <= 180) {
+      leftIndices.push(i);
+    }
+
+    if (horizontalAngles[i] >= 180) {
+      rightIndices.push(i);
+    }
+  }
+
+  leftIndices.reverse();
+  rightIndices.reverse();
+
+  data.photometricData.horizontalAngles = [
+    ...leftIndices.map((index) => 180 - horizontalAngles[index]),
+    ...horizontalAngles.slice(1),
+    ...rightIndices.slice(1).map((index) => 540 - horizontalAngles[index]),
+  ];
+
+  data.photometricData.candela = [
+    ...leftIndices.map((index) => candela[index]),
+    ...candela.slice(1),
+    ...rightIndices.slice(1).map((index) => candela[index]),
+  ];
+
+  // Without a measured 180 degree plane, interpolate across the seam
+  // between the reflected planes on either side of 0/360 degrees.
+  const reflectedAngles = data.photometricData.horizontalAngles;
+  const reflectedCandela = data.photometricData.candela;
+  if (reflectedAngles[0] !== 0) {
+    const lastIndex = reflectedAngles.length - 1;
+    const distanceTo360 = 360 - reflectedAngles[lastIndex];
+    const fraction = distanceTo360 / (distanceTo360 + reflectedAngles[0]);
+    const seamCandela = reflectedCandela[lastIndex].map(
+      (value, index) => value + (reflectedCandela[0][index] - value) * fraction,
+    );
+
+    reflectedAngles.unshift(0);
+    reflectedAngles.push(360);
+    reflectedCandela.unshift(seamCandela);
+    reflectedCandela.push(seamCandela);
+  }
+}
+
 // Some IES documents contain incomplete horizontal angles. This includes
 // documents that only sweep 90 degrees horizontal and others that only contain
 // a single horizontal sweep. This function standardizes the passed IES document
 // to include a complete 360 degree horizontal sweep.
 function standardizeHorizontalAngles(data: IesData): void {
-  const lastHorizontalAngle =
-    data.photometricData.horizontalAngles[
-      data.photometricData.horizontalAngles.length - 1
-    ];
+  const { goniometerType, horizontalAngles } = data.photometricData;
+  const firstHorizontalAngle = horizontalAngles[0];
+  const lastHorizontalAngle = horizontalAngles[horizontalAngles.length - 1];
 
   if (lastHorizontalAngle === 0) {
     standardizeHorizontalAngles0(data);
@@ -252,9 +304,19 @@ function standardizeHorizontalAngles(data: IesData): void {
     standardizeHorizontalAngles90(data);
   } else if (lastHorizontalAngle === 180) {
     standardizeHorizontalAngles180(data);
+  } else if (lastHorizontalAngle === 270 && goniometerType === 1) {
+    if (firstHorizontalAngle !== 90) {
+      throw Error(
+        `iesna: final horizontal angle is 270, expected first horizontal angle to be 90 but got ${firstHorizontalAngle}`,
+      );
+    }
+
+    standardizeHorizontalAngles270(data);
   } else if (lastHorizontalAngle !== 360) {
+    const expectedAngles =
+      goniometerType === 1 ? "0/90/180/270/360" : "0/90/180/360";
     throw Error(
-      `iesna: final horizontal angle is ${lastHorizontalAngle}, expected 0/90/180/360`,
+      `iesna: final horizontal angle is ${lastHorizontalAngle}, expected ${expectedAngles}`,
     );
   }
 }
