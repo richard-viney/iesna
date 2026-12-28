@@ -10,10 +10,10 @@
     <br />
   </p>
 
-  [<img src="https://img.shields.io/github/v/release/richard-viney/iesna">](https://github.com/richard-viney/iesna/releases/latest)
-  [<img src="https://img.shields.io/badge/semantic--release-angular-e10079?logo=semantic-release">](https://github.com/semantic-release/semantic-release)
-  [<img src="https://github.com/richard-viney/iesna/actions/workflows/test.yml/badge.svg">](https://github.com/richard-viney/iesna/actions/workflows/test.yml)
-  [<img src="https://img.shields.io/badge/License-MIT-blue.svg">](https://opensource.org/license/mit)
+[<img src="https://img.shields.io/github/v/release/richard-viney/iesna">](https://github.com/richard-viney/iesna/releases/latest)
+[<img src="https://img.shields.io/badge/semantic--release-angular-e10079?logo=semantic-release">](https://github.com/semantic-release/semantic-release)
+[<img src="https://github.com/richard-viney/iesna/actions/workflows/test.yml/badge.svg">](https://github.com/richard-viney/iesna/actions/workflows/test.yml)
+[<img src="https://img.shields.io/badge/License-MIT-blue.svg">](https://opensource.org/license/mit)
 </div>
 
 ## About

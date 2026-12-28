@@ -1,5 +1,5 @@
 import type { IesData } from "./ies-data";
-import { sample } from "./sample";
+import { createSampler } from "./sampler";
 
 /**
  * Renders IESNA data into an HTML canvas. The entire canvas is rendered into by
@@ -32,12 +32,13 @@ export function renderToCanvas({
   const height = canvas.height;
   const imageData = context.createImageData(width, height);
 
+  const sampler = createSampler(iesData);
+
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const s = sample({
-        iesData,
-        x: (x - width / 2 + 0.5) / zoom,
-        y: (y - height / 2 + 0.5) / zoom,
+      const s = sampler.illuminance({
+        x: -(x - width / 2 + 0.5) / zoom,
+        y: -(y - height / 2 + 0.5) / zoom,
         z: distance,
       });
 

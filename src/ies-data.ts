@@ -68,8 +68,9 @@ export interface IesData {
     verticalAngles: number[];
 
     /**
-     * Horizontal angles in degrees, in ascending order. These always go from 0 to
-     * 360 for Type C.
+     * Horizontal angles in degrees, in ascending order. For Type C the first and
+     * last angles determine the symmetry of the light, e.g. 0 to 90 means that it
+     * is symmetric in each quadrant.
      */
     horizontalAngles: number[];
 

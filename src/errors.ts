@@ -14,3 +14,14 @@ export class IesParseError extends Error {
     this.line = line;
   }
 }
+
+/**
+ * Thrown when an IES document is valid but its photometric data can't be sampled.
+ */
+export class IesUnsupportedError extends Error {
+  constructor(message: string) {
+    super(`iesna: ${message}`);
+
+    this.name = "IesUnsupportedError";
+  }
+}

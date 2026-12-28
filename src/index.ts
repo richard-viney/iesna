@@ -1,5 +1,6 @@
-export { IesParseError } from "./errors";
+export { IesParseError, IesUnsupportedError } from "./errors";
 export type { IesData, IesHeaders, IesTilt } from "./ies-data";
 export { parse } from "./parse";
 export { renderToCanvas } from "./render";
-export { sample } from "./sample";
+export { createSampler } from "./sampler";
+export type { IesSampler, IesVector } from "./sampler";
