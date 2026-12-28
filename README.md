@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://emoji2svg.deno.dev/api/💡" height="160px">
+  <img src="./demo/logo.svg" height="160px">
   <h1>IESNA</h1>
   <p>
     <strong>
