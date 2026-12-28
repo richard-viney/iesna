@@ -36,8 +36,8 @@ export function renderToCanvas({
     for (let x = 0; x < width; x++) {
       const s = sample({
         iesData,
-        x: (x - width / 2 - 0.5) / zoom,
-        y: (y - height / 2 - 0.5) / zoom,
+        x: (x - width / 2 + 0.5) / zoom,
+        y: (y - height / 2 + 0.5) / zoom,
         z: distance,
       });
 

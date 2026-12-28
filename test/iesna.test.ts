@@ -412,4 +412,28 @@ unexpected text
       "horizontal angles aren't in ascending order, found 90 after 270",
     );
   });
+
+  it("renders centered on the canvas", () => {
+    const size = 10;
+    const canvas = createCanvas(size, size);
+
+    IESNA.renderToCanvas({
+      iesData: IESNA.parse(
+        createIesDocument([0]).replace("\n0 90\n", "\n0 180\n"),
+      ),
+      canvas: canvas as unknown as HTMLCanvasElement,
+      convertSampleToRGB: (sample) => [sample / 10, 0, 0],
+    });
+
+    const { data } = canvas.getContext("2d").getImageData(0, 0, size, size);
+    const pixel = (x: number, y: number): number => data[(y * size + x) * 4];
+
+    expect(pixel(4, 4)).toBeGreaterThan(pixel(3, 4));
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        expect(pixel(x, y)).toBe(pixel(size - 1 - x, y));
+        expect(pixel(x, y)).toBe(pixel(x, size - 1 - y));
+      }
+    }
+  });
 });
