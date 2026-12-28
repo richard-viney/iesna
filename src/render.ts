@@ -1,10 +1,33 @@
 import type { IesData } from "./ies-data";
 import { createSampler } from "./sampler";
 
+/**
+ * The parts of a canvas that are used by `renderToCanvas()`. `HTMLCanvasElement`,
+ * `OffscreenCanvas`, and canvases from the 'canvas' npm package all have these.
+ *
+ * This is used instead of those types so that they aren't needed in order to use
+ * this library, because they don't exist in projects that only target Node.js.
+ */
+export interface RenderCanvas {
+  readonly width: number;
+  readonly height: number;
+
+  getContext(contextId: "2d"): RenderCanvasContext | null;
+}
+
+export interface RenderCanvasContext {
+  createImageData(width: number, height: number): RenderCanvasImageData;
+  putImageData(imageData: RenderCanvasImageData, x: number, y: number): void;
+}
+
+export interface RenderCanvasImageData {
+  readonly data: { [index: number]: number };
+}
+
 export interface RenderToCanvasOptions {
   iesData: IesData;
 
-  canvas: HTMLCanvasElement | OffscreenCanvas;
+  canvas: RenderCanvas;
 
   /**
    * What is rendered. Defaults to 'wall'.

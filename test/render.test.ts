@@ -1,5 +1,5 @@
 import { createCanvas } from "canvas";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import IesLights from "../ies-lights";
 import * as IESNA from "../src";
 import { createIesDocument } from "./create-ies-document";
@@ -14,7 +14,7 @@ function render(
 
   IESNA.renderToCanvas({
     iesData: IESNA.parse(source),
-    canvas: canvas as unknown as HTMLCanvasElement,
+    canvas,
     ...options,
   });
 
@@ -33,6 +33,13 @@ function render(
 const uniformLight = createIesDocument([0]).replace("\n0 90\n", "\n0 180\n");
 
 describe("renderToCanvas", () => {
+  it("accepts browser canvases", () => {
+    // This is checked by the type checker
+    expectTypeOf<
+      HTMLCanvasElement | OffscreenCanvas
+    >().toExtend<IESNA.RenderCanvas>();
+  });
+
   it("renders all test documents", () => {
     for (const light of IesLights) {
       render(light.data, {}, [100, 100]);
@@ -221,11 +228,22 @@ describe("renderToCanvas", () => {
   });
 
   it("does nothing when the canvas is empty", () => {
-    const canvas = { width: 0, height: 10, getContext: () => ({}) };
+    const unexpectedCall = (): never => {
+      throw Error("unexpected call");
+    };
+
+    const canvas = {
+      width: 0,
+      height: 10,
+      getContext: () => ({
+        createImageData: unexpectedCall,
+        putImageData: unexpectedCall,
+      }),
+    };
 
     IESNA.renderToCanvas({
       iesData: IESNA.parse(uniformLight),
-      canvas: canvas as unknown as OffscreenCanvas,
+      canvas,
     });
   });
 

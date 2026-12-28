@@ -6,6 +6,10 @@
     "noEmit": false,
     "rootDir": "src",
     "outDir": "dist",
-    "declaration": true
+    "declaration": true,
+
+    // Don't allow browser or Node.js types, so that the library works without them
+    "lib": ["ES2022"],
+    "types": []
   }
 }
