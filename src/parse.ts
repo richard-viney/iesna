@@ -205,35 +205,31 @@ function standardizeHorizontalAngles0(data: IesData): void {
   }
 }
 
-// Standardizes IES data that has a 90 degree horizontal sweep by repeating
-// samples.
+// Standardizes IES data that has a 90 degree horizontal sweep by reflecting
+// samples about the 90 degree plane, and then about the 180 degree plane.
 function standardizeHorizontalAngles90(data: IesData): void {
-  data.photometricData.horizontalAngles = [
-    ...data.photometricData.horizontalAngles,
-    ...data.photometricData.horizontalAngles.map((angle) => angle + 90),
-    ...data.photometricData.horizontalAngles.map((angle) => angle + 180),
-    ...data.photometricData.horizontalAngles.map((angle) => angle + 270),
-  ];
-
-  data.photometricData.candela = [
-    ...data.photometricData.candela,
-    ...[...data.photometricData.candela].reverse(),
-    ...data.photometricData.candela,
-    ...[...data.photometricData.candela].reverse(),
-  ];
+  reflectAboutLastHorizontalAngle(data, 90);
+  reflectAboutLastHorizontalAngle(data, 180);
 }
 
-// Standardizes IES data that has a 180 degree horizontal sweep by repeating
-// samples.
+// Standardizes IES data that has a 180 degree horizontal sweep by reflecting
+// samples about the 180 degree plane.
 function standardizeHorizontalAngles180(data: IesData): void {
-  data.photometricData.horizontalAngles = [
-    ...data.photometricData.horizontalAngles,
-    ...data.photometricData.horizontalAngles.map((angle) => angle + 180),
-  ];
+  reflectAboutLastHorizontalAngle(data, 180);
+}
 
-  data.photometricData.candela.push(
-    ...[...data.photometricData.candela].reverse(),
+// Appends a reflection of the existing samples about the given angle, which
+// must be the final horizontal angle. The plane at that angle isn't repeated.
+function reflectAboutLastHorizontalAngle(data: IesData, angle: number): void {
+  const { horizontalAngles, candela } = data.photometricData;
+
+  horizontalAngles.push(
+    ...horizontalAngles
+      .slice(0, -1)
+      .reverse()
+      .map((horizontalAngle) => 2 * angle - horizontalAngle),
   );
+  candela.push(...candela.slice(0, -1).reverse());
 }
 
 // Standardizes IES data that spans 90 to 270 degrees by reflecting samples

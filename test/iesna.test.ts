@@ -35,6 +35,43 @@ describe("IESNA", () => {
     }
   });
 
+  it.each([
+    {
+      name: "evenly spaced 0-90",
+      angles: [0, 45, 90],
+      expectedAngles: [0, 45, 90, 135, 180, 225, 270, 315, 360],
+      expectedCandela: [10, 20, 30, 20, 10, 20, 30, 20, 10],
+    },
+    {
+      name: "unevenly spaced 0-90",
+      angles: [0, 30, 90],
+      expectedAngles: [0, 30, 90, 150, 180, 210, 270, 330, 360],
+      expectedCandela: [10, 20, 30, 20, 10, 20, 30, 20, 10],
+    },
+    {
+      name: "evenly spaced 0-180",
+      angles: [0, 90, 180],
+      expectedAngles: [0, 90, 180, 270, 360],
+      expectedCandela: [10, 20, 30, 20, 10],
+    },
+    {
+      name: "unevenly spaced 0-180",
+      angles: [0, 20, 50, 180],
+      expectedAngles: [0, 20, 50, 180, 310, 340, 360],
+      expectedCandela: [10, 20, 30, 40, 30, 20, 10],
+    },
+  ])(
+    "reflects an $name sweep",
+    ({ angles, expectedAngles, expectedCandela }) => {
+      const { horizontalAngles, candela } = IESNA.parse(
+        createIesDocument(angles),
+      ).photometricData;
+
+      expect(horizontalAngles).toEqual(expectedAngles);
+      expect(candela.map((plane) => plane[0])).toEqual(expectedCandela);
+    },
+  );
+
   it("closes a 0-270 horizontal sweep with the 0 degree plane", () => {
     const iesData = IESNA.parse(typeC0270.data);
     const { horizontalAngles, verticalAngles, candela } =
