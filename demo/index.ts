@@ -13,7 +13,7 @@ class DemoApp {
   private loadLights(): void {
     for (const light of IesLights) {
       const option = document.createElement("option");
-      option.innerHTML = light.name;
+      option.textContent = light.name;
       option.value = IesLights.indexOf(light).toString();
       this.iesLightDropdown.appendChild(option);
     }
