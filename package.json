@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "author": "Richard Viney",
   "license": "MIT",
-  "repository": "https://github.com/richard-viney/iesna.git",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/richard-viney/iesna.git"
+  },
   "type": "module",
   "files": [
     "dist",
@@ -13,6 +16,17 @@
   ],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
   "publishConfig": {
     "access": "public"
   },
