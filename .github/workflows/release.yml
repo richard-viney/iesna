@@ -41,14 +41,14 @@ jobs:
       - name: Build demo app
         run: npx vite build
 
-      - name: Deploy demo app to GitHub Pages
-        uses: JamesIves/github-pages-deploy-action@v4
-        with:
-          folder: demo/dist
-
       - name: Semantic release
         uses: cycjimmy/semantic-release-action@v5
         with:
           semantic_version: 25
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy demo app to GitHub Pages
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: demo/dist
