@@ -6,39 +6,67 @@ function removeLeadingBlankLines(lines: string[]): void {
   }
 }
 
-function readDocumentVersion(lines: string[]): string {
-  const version = lines.shift()?.trim();
+const tiltRegex = /^\s*TILT\s*=(.*)$/i;
 
-  if (version === undefined) {
+// Matches the known variations of the version line, e.g. 'IESNA91',
+// 'IESNA:LM-63-1995', 'IES:LM-63-2019', and 'ANSI/IESNA LM-63-2002'
+const versionRegex =
+  /^(ANSI\s*\/\s*)?(IES(NA)?[\s:_-]*)?LM[\s_-]*63|^IES(NA)?[\s:_-]*(86|91)\b/i;
+
+// Reads the version line if there is one. LM-63-1986 documents don't have one,
+// and instead start with either a label or the TILT line.
+function readDocumentVersion(lines: string[]): string | undefined {
+  if (lines.length === 0) {
     throw Error("iesna: failed reading document version");
   }
 
-  return version;
+  const line = lines[0].trim();
+
+  if (!versionRegex.test(line)) {
+    return undefined;
+  }
+
+  lines.shift();
+
+  return line;
 }
 
-function readDocumentHeaders(lines: string[]): IesHeaders {
-  const headers: IesHeaders = {};
+// Reads all lines prior to the TILT line. Lines that aren't a '[KEYWORD] value'
+// header are returned as labels, except for blank lines which are ignored.
+function readDocumentHeaders(lines: string[]): {
+  headers: IesHeaders;
+  labels: string[];
+} {
+  // There is no prototype so that any header name is safe to use as a key
+  const headers = Object.create(null) as IesHeaders;
+  const labels: string[] = [];
 
   let more: string[] | undefined = undefined;
 
-  while (lines.length > 0) {
-    const result = /^\[(.*)\](.*)$/g.exec(lines[0]);
-    if (result === null) {
-      break;
-    }
-
+  while (lines.length > 0 && !tiltRegex.test(lines[0])) {
+    const line = lines[0].trim();
     lines.shift();
+
+    const result = /^\[([^\]]*)\](.*)$/.exec(line);
+    if (result === null) {
+      if (line !== "") {
+        labels.push(line);
+      }
+
+      continue;
+    }
 
     const header = result[1].trim();
     const value = result[2].trim();
 
-    // The 'MORE' header adds information to the previous value
+    // The 'MORE' header adds information to the previous value. It's treated as
+    // a label if there isn't one.
     if (header === "MORE") {
       if (more === undefined) {
-        throw Error("iesna: MORE header appeared without a previous value");
+        labels.push(line);
+      } else {
+        more.push(value);
       }
-
-      more.push(value);
 
       continue;
     }
@@ -52,11 +80,11 @@ function readDocumentHeaders(lines: string[]): IesHeaders {
     }
   }
 
-  return headers;
+  return { headers, labels };
 }
 
 function readDocumentTilt(lines: string[]): string {
-  const result = /TILT\s*=\s*(.*)/.exec(lines[0]);
+  const result = lines.length > 0 ? tiltRegex.exec(lines[0]) : null;
 
   if (result === null) {
     throw Error("iesna: missing TILT value");
@@ -94,22 +122,23 @@ function readDocumentCandelaValues(lines: string[]): number[] {
 }
 
 interface IesDocument {
-  version: string;
+  version: string | undefined;
   headers: IesHeaders;
+  labels: string[];
   tilt: string;
   values: number[];
 }
 
 function readDocument(source: string): IesDocument {
-  const lines = source.replace(/\r\n/g, "\n").split("\n");
+  const lines = source.split(/\r\n|\r|\n/);
   removeLeadingBlankLines(lines);
 
   const version = readDocumentVersion(lines);
-  const headers = readDocumentHeaders(lines);
+  const { headers, labels } = readDocumentHeaders(lines);
   const tilt = readDocumentTilt(lines);
   const values = readDocumentCandelaValues(lines);
 
-  return { version, headers, tilt, values };
+  return { version, headers, labels, tilt, values };
 }
 
 function parseIesData(document: IesDocument): IesData {
@@ -178,6 +207,7 @@ function parseIesData(document: IesDocument): IesData {
   const data: IesData = {
     version: document.version,
     headers: document.headers,
+    labels: document.labels,
     tilt: document.tilt,
     ...(tiltData && { tiltData }),
     lamp,

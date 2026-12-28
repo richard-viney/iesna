@@ -2,9 +2,13 @@
  * Describes IES data that has been loaded from an IES document.
  */
 export interface IesData {
-  version: string; // IES version string
+  // IES version string. This is undefined if the document doesn't start with a
+  // recognized version, which is always the case for LM-63-1986.
+  version: string | undefined;
 
   headers: IesHeaders; // IES headers
+
+  labels: string[]; // Lines before the TILT line that aren't valid headers
 
   // Either 'NONE', 'INCLUDE', or the name of a separate TILT file. Sampling and
   // rendering don't apply tilt multipliers.

@@ -286,4 +286,97 @@ ${angles.map(() => row).join("\n")}`).photometricData;
 
     expect(() => IESNA.parse(source)).toThrow("unknown goniometer type 4");
   });
+
+  it("parses headers", () => {
+    const source = createIesDocument([0]).replace(
+      "TILT=NONE",
+      `[TEST] first
+[MORE] more 1
+[MORE] more 2
+
+  [MANUFAC]   Acme [NZ] Ltd
+[TEST] second
+unexpected text
+[constructor] a
+[__proto__] b
+ Tilt = none`,
+    );
+
+    const { version, headers, labels, tilt } = IESNA.parse(source);
+
+    expect(version).toBe("IESNA:LM-63-1995");
+    expect(Object.entries(headers)).toEqual([
+      [
+        "TEST",
+        [
+          { value: "first", more: ["more 1", "more 2"] },
+          { value: "second", more: [] },
+        ],
+      ],
+      ["MANUFAC", [{ value: "Acme [NZ] Ltd", more: [] }]],
+      ["constructor", [{ value: "a", more: [] }]],
+      ["__proto__", [{ value: "b", more: [] }]],
+    ]);
+    expect(labels).toEqual(["unexpected text"]);
+    expect(tilt).toBe("NONE");
+  });
+
+  it.each([
+    "IESNA91",
+    "IESNA:LM-63-1995",
+    "IESNA:LM-63-2002",
+    "IES:LM-63-2019",
+    "IES:LM-63-19",
+    "IESNA:LM63-1995",
+    "ANSI/IESNA LM-63-2002",
+    "ANSI/IES LM-63-19",
+    "LM-63-2002",
+  ])("reads version %s", (version) => {
+    const source = createIesDocument([0]).replace("IESNA:LM-63-1995", version);
+
+    expect(IESNA.parse(source)).toMatchObject({ version, labels: [] });
+  });
+
+  it("returns MORE as a label when there is no previous header", () => {
+    const { headers, labels } = IESNA.parse(
+      createIesDocument([0]).replace("TILT", "[MORE] a\nTILT"),
+    );
+
+    expect(Object.keys(headers)).toEqual([]);
+    expect(labels).toEqual(["[MORE] a"]);
+  });
+
+  it("parses LM-63-1986 documents, which have no version line", () => {
+    const source = createIesDocument([0]);
+
+    expect(
+      IESNA.parse(source.replace("IESNA:LM-63-1995", "Downlight\nAcme Ltd")),
+    ).toMatchObject({
+      version: undefined,
+      labels: ["Downlight", "Acme Ltd"],
+    });
+    expect(IESNA.parse(source.replace("IESNA:LM-63-1995\n", ""))).toMatchObject(
+      { version: undefined, labels: [] },
+    );
+  });
+
+  it.each(["\r\n", "\r"])("parses documents with %j line endings", (ending) => {
+    const source = createIesDocument([0, 90]);
+
+    expect(IESNA.parse(source.replaceAll("\n", ending))).toEqual(
+      IESNA.parse(source),
+    );
+  });
+
+  it.each([
+    { source: "", error: "failed reading document version" },
+    { source: "IESNA91\n[TEST] a", error: "missing TILT value" },
+    {
+      source: "IESNA91\nTILT=NONE\n1 2 x",
+      error: 'non-numeric candela value "x"',
+    },
+    { source: "IESNA91\nTILT=NONE\n1 2", error: "found too few values" },
+  ])("rejects a document with error: $error", ({ source, error }) => {
+    expect(() => IESNA.parse(source)).toThrow(error);
+  });
 });
