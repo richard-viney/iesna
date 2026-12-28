@@ -33,7 +33,8 @@ export interface IesData {
 
   electricalData: {
     ballastFactor: number;
-    ballastLampPhotometricFactor: number;
+    ballastLampPhotometricFactor: number; // Always 1 for LM-63-2019
+    fileGenerationType?: number; // Only present for LM-63-2019
     inputWatts: number;
   };
 

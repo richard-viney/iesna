@@ -436,4 +436,40 @@ unexpected text
       }
     }
   });
+
+  it("scales samples by the multiplier and ballast factors", () => {
+    const iesData = IESNA.parse(
+      createIesDocument([0])
+        .replace("\n1 1 1 2 1", "\n1 1 3 2 1")
+        .replace("\n1 1 1\n", "\n0.5 0.8 100\n"),
+    );
+
+    expect(iesData.electricalData).toEqual({
+      ballastFactor: 0.5,
+      ballastLampPhotometricFactor: 0.8,
+      inputWatts: 100,
+    });
+
+    // 10 candela scaled by 3 * 0.5 * 0.8, at a squared distance of 4
+    expect(IESNA.sample({ iesData, x: 0, y: 2, z: 0 })).toBeCloseTo(3);
+  });
+
+  it.each(["IES:LM-63-2019", "IES:LM-63-19", "ANSI/IES LM-63-19"])(
+    "doesn't scale samples by the file generation type for %s",
+    (version) => {
+      const iesData = IESNA.parse(
+        createIesDocument([0])
+          .replace("IESNA:LM-63-1995", version)
+          .replace("\n1 1 1\n", "\n0.5 1.1 100\n"),
+      );
+
+      expect(iesData.electricalData).toEqual({
+        ballastFactor: 0.5,
+        ballastLampPhotometricFactor: 1,
+        fileGenerationType: 1.1,
+        inputWatts: 100,
+      });
+      expect(IESNA.sample({ iesData, x: 0, y: 1, z: 0 })).toBeCloseTo(5);
+    },
+  );
 });

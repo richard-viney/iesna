@@ -218,11 +218,22 @@ function parseIesData(document: IesDocument): IesData {
     height: getNextValue(),
   };
 
-  const electricalData = {
-    ballastFactor: getNextValue(),
-    ballastLampPhotometricFactor: getNextValue(),
-    inputWatts: getNextValue(),
-  };
+  const ballastFactor = getNextValue();
+  const ballastLampPhotometricFactor = getNextValue();
+  const inputWatts = getNextValue();
+
+  // LM-63-2019 replaced the ballast-lamp photometric factor with a code for how
+  // the file was generated, which must not be used to scale candela values
+  const electricalData = /LM[\s_-]*63[\s_-]*(20)?19\b/i.test(
+    document.version ?? "",
+  )
+    ? {
+        ballastFactor,
+        ballastLampPhotometricFactor: 1,
+        fileGenerationType: ballastLampPhotometricFactor,
+        inputWatts,
+      }
+    : { ballastFactor, ballastLampPhotometricFactor, inputWatts };
 
   const data: IesData = {
     version: document.version,
