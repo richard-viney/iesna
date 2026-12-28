@@ -31,6 +31,4 @@ jobs:
         run: npm run lint
 
       - name: Run tests
-        run: |
-          npm add --save-dev @rollup/rollup-linux-x64-gnu@4.41.1
-          npm run test
+        run: npm run test
