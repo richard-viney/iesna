@@ -48,13 +48,17 @@ This renders the light shining onto a wall, with a brightness of 1 being the
 light's peak candela shining directly onto the closest point on the wall. The
 following options are available:
 
-| Option               | Default  | Description                                                                                    |
-| -------------------- | -------- | ---------------------------------------------------------------------------------------------- |
-| `view`               | `"wall"` | Either `"wall"`, or `"floor"` to look straight down from the light                             |
-| `distance`           | 1        | Distance from the light to the surface                                                         |
-| `viewWidth`          | 4        | Width of the visible area of the surface                                                       |
-| `horizontalAngle`    | 270      | Horizontal angle that the wall is at, or that is at the top when rendering a floor, in degrees |
-| `convertSampleToRGB` | Gray     | Returns the linear color to use for an illuminance sample                                      |
+| Option               | Default  | Description                                                                                                            |
+| -------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `view`               | `"wall"` | `"wall"`, `"floor"` to look straight down from the light, or `"slice"` to see the shape of its beam                    |
+| `distance`           | 1        | Distance from the light to the wall or floor, or that a slice's brightness is relative to                              |
+| `viewWidth`          | 4        | Width of the visible area                                                                                              |
+| `horizontalAngle`    | 270      | Horizontal angle that the wall is at, or that is at the top of a floor, in degrees. A slice is at right angles to this |
+| `convertSampleToRGB` | Gray     | Returns the linear color to use for an illuminance sample                                                              |
+
+A slice is a vertical plane through the light, seen from the side. It shows how bright a
+surface facing the light would be at each point. A brightness of 1 is the light's peak
+candela at `distance`, and points closer to the light can be brighter than this.
 
 ### Sampling
 
@@ -144,10 +148,11 @@ const manufacturer = iesData.headers.MANUFAC?.[0].value;
 
 - `renderToCanvas()` no longer has a `zoom` option. Use `viewWidth`, which is in
   the same units as `distance`. To render the same area as v2, use
-  `viewWidth: canvas.width / zoom`.
+  `viewWidth: canvas.width / zoom`. If `distance` was close to zero in order to see
+  the shape of the beam, use `view: "slice"` instead.
 - `convertSampleToRGB` is now passed illuminance relative to the light's peak,
-  which is in the range 0-1. The second argument is the actual illuminance. Both
-  now account for the angle that light hits the wall at, which v2 didn't, so the
+  which is in the range 0-1. The second argument is the actual illuminance. For a
+  wall, both now account for the angle that light hits it at, which v2 didn't, so the
   edges are darker.
 - `convertSampleToRGB` now returns linear colors, which are converted to sRGB for
   you. Remove any gamma or sRGB conversion from it.

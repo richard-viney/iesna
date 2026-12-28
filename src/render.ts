@@ -37,16 +37,24 @@ export interface RenderToCanvasOptions {
    *
    * A floor is below the light, with the light directly above the center of the
    * canvas. The direction of `horizontalAngle` is at the top of the canvas.
+   *
+   * A slice shows the shape of the light's beam. It is a vertical plane through the
+   * light, which is at the center of the canvas, and is seen from the same direction
+   * as a wall. Each point shows the illuminance of a surface there that faces the
+   * light.
    */
-  view?: "wall" | "floor";
+  view?: "wall" | "floor" | "slice";
 
   /**
-   * Distance from the light to the surface. Defaults to 1.
+   * Distance from the light to the wall or floor. Defaults to 1.
+   *
+   * For a slice, this is the distance from the light that `relativeIlluminance` is
+   * relative to, so it only affects brightness.
    */
   distance?: number;
 
   /**
-   * Width of the area of the surface that is rendered, in the same units as
+   * Width of the area that is rendered, in the same units as
    * `distance`. Its height is set by the aspect ratio of the canvas. Defaults to
    * 4.
    */
@@ -58,19 +66,25 @@ export interface RenderToCanvasOptions {
    *
    * Only light within 90 degrees of this reaches a wall, so use different angles to
    * see all of a light that isn't symmetric.
+   *
+   * A slice is at right angles to this, so by default it shows horizontal angles 0
+   * and 180, on the left and right respectively.
    */
   horizontalAngle?: number;
 
   /**
-   * Returns the color of a point on the surface as linear red, green, and blue values
+   * Returns the color of a rendered point as linear red, green, and blue values
    * in the range 0-1. These are converted to sRGB for the canvas, so a light can be
    * tinted or made brighter by multiplying them. Defaults to a shade of gray.
    *
-   * `illuminance` is the illuminance of the surface. This is lower than what is
-   * returned by `IesSampler.illuminance()` when light hits the surface at an angle.
+   * `illuminance` is the illuminance at the point. For a wall or floor this is lower
+   * than what is returned by `IesSampler.illuminance()`, because light hits them at an
+   * angle.
    *
    * `relativeIlluminance` is the same value scaled to the range 0-1, where 1 is
-   * the light's peak candela shining directly onto the closest point on the surface.
+   * the light's peak candela shining directly onto the closest point on the wall or
+   * floor. For a slice, 1 is the light's peak candela at `distance`, and points closer
+   * to the light than that can be greater than 1.
    */
   convertSampleToRGB?: (
     relativeIlluminance: number,
@@ -92,8 +106,8 @@ function validatePositive(name: string, value: number): void {
 }
 
 /**
- * Renders the light described by the given IES data shining onto a wall or floor,
- * as seen from the light. The entire canvas is rendered into.
+ * Renders the light described by the given IES data shining onto a wall or floor, as
+ * seen from the light, or a slice through the light. The entire canvas is rendered into.
  *
  * Throws an `IesUnsupportedError` if the IES data can't be sampled, see
  * `createSampler()`.
@@ -112,8 +126,8 @@ export function renderToCanvas({
   ],
 }: RenderToCanvasOptions): void {
   // This is only possible when type checking isn't being used
-  if (view !== "wall" && view !== "floor") {
-    throw RangeError("iesna: view must be 'wall' or 'floor'");
+  if (view !== "wall" && view !== "floor" && view !== "slice") {
+    throw RangeError("iesna: view must be 'wall', 'floor', or 'slice'");
   }
 
   validatePositive("distance", distance);
@@ -147,31 +161,49 @@ export function renderToCanvas({
 
   const pixelSize = viewWidth / width;
 
-  // Converts illuminance to be relative to the brightest it could be on the surface
+  // Converts illuminance to be relative to the peak candela at the given distance
   const relativeScale =
     sampler.peakCandela > 0 ? (distance * distance) / sampler.peakCandela : 0;
+
+  function illuminanceAt(right: number, down: number): number {
+    if (view === "slice") {
+      // The light itself has no illuminance, so show it as being at its brightest
+      if (right === 0 && down === 0) {
+        return sampler.peakCandela / Math.pow(pixelSize / 2, 2);
+      }
+
+      return sampler.illuminance({
+        x: rightX * right,
+        y: -down,
+        z: rightZ * right,
+      });
+    }
+
+    // The surface doesn't face the light other than at its closest point, so scale by
+    // the cosine of the angle that light hits it at
+    const cosine =
+      distance / Math.sqrt(distance * distance + right * right + down * down);
+
+    // Moving down the canvas goes down a wall, and backwards along a floor
+    const [forward, y] =
+      view === "floor" ? [-down, -distance] : [distance, -down];
+
+    return (
+      cosine *
+      sampler.illuminance({
+        x: forwardX * forward + rightX * right,
+        y,
+        z: forwardZ * forward + rightZ * right,
+      })
+    );
+  }
 
   for (let row = 0; row < height; row++) {
     for (let column = 0; column < width; column++) {
       const right = (column - width / 2 + 0.5) * pixelSize;
       const down = (row - height / 2 + 0.5) * pixelSize;
 
-      // The surface doesn't face the light other than at its closest point, so scale
-      // by the cosine of the angle that light hits it at
-      const cosine =
-        distance / Math.sqrt(distance * distance + right * right + down * down);
-
-      // Moving down the canvas goes down a wall, and backwards along a floor
-      const [forward, y] =
-        view === "floor" ? [-down, -distance] : [distance, -down];
-
-      const illuminance =
-        cosine *
-        sampler.illuminance({
-          x: forwardX * forward + rightX * right,
-          y,
-          z: forwardZ * forward + rightZ * right,
-        });
+      const illuminance = illuminanceAt(right, down);
 
       const [r, g, b] = convertSampleToRGB(
         illuminance * relativeScale,

@@ -1,6 +1,8 @@
 import IesLights from "../ies-lights";
 import * as IESNA from "../src";
 
+const SLICE_DISTANCE = 0.25;
+
 class DemoApp {
   public run(): void {
     this.loadLights();
@@ -59,11 +61,19 @@ class DemoApp {
     const iesData = IESNA.parse(this.iesLightTextArea.value);
     const brightness = Number(this.brightnessSlider.value);
 
+    const view = this.viewDropdown.value as "slice" | "wall" | "floor";
+
+    // Distance only affects the brightness of a slice, so use a fixed value that looks
+    // good with the default brightness
+    this.distanceSlider.disabled = view === "slice";
+    const distance =
+      view === "slice" ? SLICE_DISTANCE : Number(this.distanceSlider.value);
+
     IESNA.renderToCanvas({
       iesData,
       canvas: this.canvas,
-      view: this.viewDropdown.value === "floor" ? "floor" : "wall",
-      distance: Number(this.distanceSlider.value),
+      view,
+      distance,
       viewWidth: 5 / Number(this.zoomSlider.value),
       horizontalAngle: Number(this.horizontalAngleSlider.value),
       convertSampleToRGB: (sample): [number, number, number] => [

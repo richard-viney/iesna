@@ -221,10 +221,77 @@ describe("renderToCanvas", () => {
     expect(wall(5, 5)).toEqual([0, 0, 0]);
   });
 
+  it.each([
+    { horizontalAngle: undefined, left: 0, right: 180 },
+    { horizontalAngle: 0, left: 90, right: 270 },
+    { horizontalAngle: 90, left: 180, right: 0 },
+  ])(
+    "renders a slice at horizontal angle $horizontalAngle",
+    ({ horizontalAngle, left, right }) => {
+      // Has more light going up than down, and the same light straight up and straight
+      // down in every plane
+      const source = createIesDocument([0, 90, 180, 270])
+        .replace("1 1 1 2 4", "1 1 1 4 4")
+        .replace("\n0 90\n", "\n0 45 135 180\n")
+        .replace(/^(\d+) \1$/gm, "5 $1 1$1 6");
+      const sampler = IESNA.createSampler(IESNA.parse(source));
+
+      const samples: number[][] = [];
+      render(
+        source,
+        {
+          view: "slice",
+          horizontalAngle,
+          distance: 3,
+          viewWidth: 6,
+          convertSampleToRGB: (...sample) => {
+            samples.push(sample);
+            return [0, 0, 0];
+          },
+        },
+        [3, 3],
+      );
+
+      // The pixels are 2 apart, with the light at the center
+      const expected = (
+        vertical: number,
+        horizontal: number,
+        distanceSquared: number,
+      ): unknown[] => {
+        const illuminance =
+          sampler.candela({ vertical, horizontal }) / distanceSquared;
+
+        return [
+          expect.closeTo((illuminance * 9) / sampler.peakCandela),
+          expect.closeTo(illuminance),
+        ];
+      };
+
+      expect(samples).toEqual([
+        expected(135, left, 8),
+        expected(180, 0, 4),
+        expected(135, right, 8),
+        expected(90, left, 4),
+        [expect.closeTo(9), expect.closeTo(sampler.peakCandela)],
+        expected(90, right, 4),
+        expected(45, left, 8),
+        expected(0, 0, 4),
+        expected(45, right, 8),
+      ]);
+    },
+  );
+
   it("renders a light with no output as black", () => {
     const pixel = render(uniformLight.replace("\n10 10\n", "\n0 0\n"));
 
     expect(pixel(5, 5)).toEqual([0, 0, 0]);
+
+    const slice = render(
+      uniformLight.replace("\n10 10\n", "\n0 0\n"),
+      { view: "slice" },
+      [11, 11],
+    );
+    expect(slice(5, 5)).toEqual([0, 0, 0]);
   });
 
   it("does nothing when the canvas is empty", () => {
