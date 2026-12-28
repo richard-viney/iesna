@@ -24,9 +24,10 @@ export function sample({
   y: number;
   z: number;
 }): number {
-  // Convert cartesian coordinate to polar coordinates
+  // Convert cartesian coordinate to polar coordinates. An azimuth of 360 degrees
+  // is wrapped to 0 as they are the same direction.
   const distance = Math.sqrt(x * x + y * y + z * z);
-  const azimuth = radiansToDegrees(Math.atan2(z, x)) + 180;
+  const azimuth = (radiansToDegrees(Math.atan2(z, x)) + 180) % 360;
   const inclination = radiansToDegrees(Math.acos(y / distance));
 
   // Find the horizontal index to use
@@ -45,12 +46,17 @@ export function sample({
     }
   }
 
-  // Find the vertical index to use
+  // Find the vertical index to use. The final vertical angle is included in the
+  // last interval.
+  const lastVerticalIndex = iesData.photometricData.verticalAngles.length - 1;
   let verticalIndex: number | undefined = undefined;
-  for (let i = 0; i < iesData.photometricData.verticalAngles.length - 1; i++) {
+  for (let i = 0; i < lastVerticalIndex; i++) {
+    const nextAngle = iesData.photometricData.verticalAngles[i + 1];
+
     if (
       inclination >= iesData.photometricData.verticalAngles[i] &&
-      inclination < iesData.photometricData.verticalAngles[i + 1]
+      (inclination < nextAngle ||
+        (i + 1 === lastVerticalIndex && inclination === nextAngle))
     ) {
       verticalIndex = i;
       break;

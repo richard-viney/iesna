@@ -212,4 +212,23 @@ TILT=NONE
       "unsupported horizontal angles from 90 to 270,",
     );
   });
+
+  it("samples the 0/360 degree horizontal seam", () => {
+    const iesData = IESNA.parse(createIesDocument([0, 90, 180, 270]));
+
+    // The 0 degree plane is 10 candela, and the squared distance is 2
+    for (const z of [0, -0, 1e-9, -1e-9]) {
+      expect(IESNA.sample({ iesData, x: -1, y: 1, z })).toBeCloseTo(5);
+    }
+  });
+
+  it("samples the final vertical angle", () => {
+    const iesData = IESNA.parse(createIesDocument([0, 90, 180, 270]));
+
+    // Vertical angles go from 0 to 90 degrees, so this is exactly on the last
+    expect(IESNA.sample({ iesData, x: 1, y: 0, z: 0 })).toBeCloseTo(30);
+
+    // Anything past the final vertical angle has no light
+    expect(IESNA.sample({ iesData, x: 1, y: -0.01, z: 0 })).toBe(0);
+  });
 });
