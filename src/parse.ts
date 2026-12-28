@@ -361,7 +361,8 @@ function standardizeHorizontalAngles270(data: IesData): void {
 // Returns whether the IES data is a full Type C horizontal sweep that is only
 // missing its closing 360 degree plane, e.g. 0/90/180/270. If the gap to 360
 // degrees is larger than the preceding step then other planes are missing too,
-// and the sweep can't be closed without making up data.
+// and the sweep can't be closed without making up data. At least three planes are
+// needed to describe a full sweep.
 function isMissingHorizontalAngle360(data: IesData): boolean {
   const { horizontalAngles } = data.photometricData;
   const lastAngle = horizontalAngles[horizontalAngles.length - 1];
@@ -371,6 +372,7 @@ function isMissingHorizontalAngle360(data: IesData): boolean {
   const tolerance = 0.1;
 
   return (
+    horizontalAngles.length >= 3 &&
     horizontalAngles[0] === 0 &&
     lastAngle < 360 &&
     360 - lastAngle <= lastStep + tolerance

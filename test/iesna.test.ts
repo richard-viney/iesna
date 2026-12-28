@@ -104,6 +104,7 @@ describe("IESNA", () => {
   });
 
   it.each([
+    { name: "120", angles: [0, 120, 240] },
     { name: "45", angles: [0, 45, 90, 135, 180, 225, 270, 315] },
     { name: "15", angles: Array.from({ length: 24 }, (_, i) => i * 15) },
     {
@@ -138,6 +139,7 @@ describe("IESNA", () => {
       angles: [0, 30, 60, 90, 120, 150, 180, 210, 240, 270],
     },
     { name: "starts at 45 degrees", angles: [45, 180, 270] },
+    { name: "has only two planes", angles: [0, 200] },
     { name: "has a single 270 degree plane", angles: [270] },
     { name: "ends before 180 degrees", angles: [0, 170] },
     { name: "is 45 to 90 degrees", angles: [45, 90] },
