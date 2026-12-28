@@ -376,7 +376,15 @@ unexpected text
     { source: "IESNA91\n[TEST] a", error: "missing TILT value" },
     {
       source: "IESNA91\nTILT=NONE\n1 2 x",
-      error: 'non-numeric candela value "x"',
+      error: 'invalid number "x"',
+    },
+    {
+      source: "IESNA91\nTILT=NONE\n1 Infinity",
+      error: 'invalid number "Infinity"',
+    },
+    {
+      source: "IESNA91\nTILT=NONE\n1 1e999",
+      error: 'invalid number "1e999"',
     },
     { source: "IESNA91\nTILT=NONE\n1 2", error: "found too few values" },
   ])("rejects a document with error: $error", ({ source, error }) => {
@@ -470,6 +478,24 @@ unexpected text
         inputWatts: 100,
       });
       expect(IESNA.sample({ iesData, x: 0, y: 1, z: 0 })).toBeCloseTo(5);
+    },
+  );
+
+  it("ignores everything after a DOS end-of-file character", () => {
+    const source = createIesDocument([0]);
+
+    expect(IESNA.parse(`${source}\x1a`)).toEqual(IESNA.parse(source));
+    expect(IESNA.parse(`${source}\x1a junk`)).toEqual(IESNA.parse(source));
+  });
+
+  it.each([",", ", ", "\t", "\u00a0", "  "])(
+    "parses values separated by %j",
+    (separator) => {
+      const source = createIesDocument([0]);
+
+      expect(
+        IESNA.parse(source.replace("\n0 90\n", `\n0${separator}90\n`)),
+      ).toEqual(IESNA.parse(source));
     },
   );
 });

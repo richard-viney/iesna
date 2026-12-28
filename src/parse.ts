@@ -102,16 +102,12 @@ function readDocumentCandelaValues(lines: string[]): number[] {
   const buffer = [];
 
   for (const line of lines) {
-    const elements = line
-      .replace(/(\t|,)/g, " ")
-      .split(" ")
-      .map((n) => n.trim())
-      .filter((n) => n.length > 0);
+    const elements = line.split(/[\s,]+/).filter((n) => n.length > 0);
 
     for (const element of elements) {
       const value = Number(element);
-      if (isNaN(value)) {
-        throw Error(`iesna: non-numeric candela value "${element}"`);
+      if (!Number.isFinite(value)) {
+        throw Error(`iesna: invalid number "${element}"`);
       }
 
       buffer.push(value);
@@ -130,7 +126,10 @@ interface IesDocument {
 }
 
 function readDocument(source: string): IesDocument {
-  const lines = source.split(/\r\n|\r|\n/);
+  // Ignore everything after a DOS end-of-file character (Ctrl-Z)
+  const [content] = source.split("\x1a", 1);
+
+  const lines = content.split(/\r\n|\r|\n/);
   removeLeadingBlankLines(lines);
 
   const version = readDocumentVersion(lines);
