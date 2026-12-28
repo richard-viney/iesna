@@ -40,6 +40,20 @@ class DemoApp {
   }
 
   private updateCanvas(): void {
+    try {
+      this.renderLight();
+      this.errorMessage.textContent = "";
+    } catch (error) {
+      // Clear the canvas so it doesn't keep showing the previous light
+      this.canvas
+        .getContext("2d")
+        ?.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      this.errorMessage.textContent =
+        error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  private renderLight(): void {
     const iesData = IESNA.parse(this.iesLightTextArea.value);
     const brightness = Number(this.brightnessSlider.value);
 
@@ -69,6 +83,9 @@ class DemoApp {
   private readonly brightnessSlider = document.getElementById(
     "brightness",
   ) as HTMLInputElement;
+  private readonly errorMessage = document.getElementById(
+    "error",
+  ) as HTMLElement;
   private readonly iesLightTextArea =
     document.getElementsByTagName("textarea")[0];
 }

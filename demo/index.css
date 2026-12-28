@@ -73,8 +73,23 @@ canvas {
   border-radius: 4px;
 }
 
-textarea {
+.document {
   grid-area: document;
   margin: 0 2em 2em 2em;
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+}
+
+textarea {
+  flex: 1;
   resize: none;
+}
+
+#error {
+  color: #ff8080;
+
+  &:empty {
+    display: none;
+  }
 }
