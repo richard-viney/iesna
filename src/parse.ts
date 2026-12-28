@@ -316,10 +316,6 @@ function isMissingHorizontalAngle360(data: IesData): boolean {
 // plane of a full sweep, and some converted files appear to carry over those
 // planes directly.
 function standardizeHorizontalAngles360(data: IesData): void {
-  if (data.photometricData.candela.length === 0) {
-    throw Error("iesna: incomplete candela data");
-  }
-
   data.photometricData.horizontalAngles.push(360);
   data.photometricData.candela.push(data.photometricData.candela[0]);
 }
@@ -349,7 +345,9 @@ function standardizeHorizontalAngles(data: IesData): void {
     standardizeHorizontalAngles360(data);
   } else if (lastHorizontalAngle !== 360) {
     throw Error(
-      `iesna: final horizontal angle is ${lastHorizontalAngle}, expected 0/90/180/360`,
+      `iesna: unsupported horizontal angles from ${firstHorizontalAngle} to ${lastHorizontalAngle}, ` +
+        "expected a final angle of 0/90/180/360, or for Type C either 90 to " +
+        "270 or a full sweep missing only the 360 degree plane",
     );
   }
 }

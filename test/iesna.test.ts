@@ -105,14 +105,16 @@ describe("IESNA", () => {
     { name: "ends before 180 degrees", angles: [0, 170] },
   ])("rejects a sweep that $name", ({ angles }) => {
     expect(() => IESNA.parse(createIesDocument(angles))).toThrow(
-      `final horizontal angle is ${angles[angles.length - 1]}`,
+      `unsupported horizontal angles from ${angles[0]} to ${angles[angles.length - 1]},`,
     );
   });
 
   it.each([2, 3])("rejects a 0-270 sweep with goniometer type %i", (type) => {
     const source = typeC0270.data.replace("91 4 1 2", `91 4 ${type} 2`);
 
-    expect(() => IESNA.parse(source)).toThrow("final horizontal angle is 270");
+    expect(() => IESNA.parse(source)).toThrow(
+      "unsupported horizontal angles from 0 to 270,",
+    );
   });
 
   it("reflects a 90-270 horizontal sweep about the 90-270 plane", () => {
@@ -169,6 +171,8 @@ TILT=NONE
   it.each([2, 3])("rejects a 90-270 sweep with goniometer type %i", (type) => {
     const source = typeC90270.data.replace("181 3 1 2", `181 3 ${type} 2`);
 
-    expect(() => IESNA.parse(source)).toThrow("final horizontal angle is 270");
+    expect(() => IESNA.parse(source)).toThrow(
+      "unsupported horizontal angles from 90 to 270,",
+    );
   });
 });
