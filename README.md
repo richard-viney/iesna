@@ -69,7 +69,19 @@ sampler.candelaTowards({ x: 0, y: -1, z: 1 });
 
 // Illuminance at a position, i.e. candela divided by the distance squared
 sampler.illuminance({ x: 0, y: -2, z: 1 });
+
+// Full beam angle in degrees, where candela is at least half of its maximum
+sampler.beamAngle();
+sampler.beamAngle({ horizontal: 90 });
+
+// Field angle, which uses 10% of the maximum
+sampler.beamAngle({ threshold: 0.1 });
 ```
+
+Beam angles are measured across the vertical plane at the given horizontal angle,
+which defaults to 0. They differ between planes if the light isn't round. If a light
+has several beams, e.g. it shines both up and down, then the result covers all of them
+together.
 
 The light is at the origin, and its axes are:
 

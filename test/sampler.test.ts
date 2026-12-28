@@ -311,4 +311,78 @@ describe("createSampler", () => {
     expect(sampler.candela({ vertical: 0, horizontal: 0 })).toBeCloseTo(10);
     expect(sampler.candela({ vertical: 45, horizontal: 45 })).toBeCloseTo(15);
   });
+
+  describe("beamAngle", () => {
+    // Creates a sampler with the given vertical angles, and candela values for each
+    // horizontal angle
+    function create(
+      verticalAngles: number[],
+      planes: Record<number, number[]>,
+    ): IESNA.IesSampler {
+      const iesData = IESNA.parse(createIesDocument([0]));
+
+      iesData.photometricData.verticalAngles = verticalAngles;
+      iesData.photometricData.horizontalAngles =
+        Object.keys(planes).map(Number);
+      iesData.photometricData.candela = Object.values(planes);
+
+      return IESNA.createSampler(iesData);
+    }
+
+    it("interpolates to find where the beam ends", () => {
+      const sampler = create([0, 10, 20, 90], { 0: [100, 80, 0, 0] });
+
+      // 50 is at 10 + 10 * 30 / 80 degrees, and 10 is at 10 + 10 * 70 / 80
+      expect(sampler.beamAngle()).toBeCloseTo(27.5);
+      expect(sampler.beamAngle({ threshold: 0.1 })).toBeCloseTo(37.5);
+      expect(sampler.beamAngle({ threshold: 1 })).toBeCloseTo(0);
+    });
+
+    it("measures the plane containing the horizontal angle", () => {
+      const sampler = create([0, 10, 20, 30], {
+        0: [100, 0, 0, 0],
+        90: [100, 100, 100, 0],
+        180: [100, 100, 0, 0],
+      });
+
+      // 5 degrees on one side and 15 degrees on the other
+      expect(sampler.beamAngle()).toBeCloseTo(20);
+      expect(sampler.beamAngle({ horizontal: 180 })).toBeCloseTo(20);
+      expect(sampler.beamAngle({ horizontal: 90 })).toBeCloseTo(50);
+      expect(sampler.beamAngle({ horizontal: -90 })).toBeCloseTo(50);
+    });
+
+    it("includes the center of a beam that is dimmer in the middle", () => {
+      const sampler = create([0, 30, 60, 90], { 0: [10, 10, 100, 0] });
+
+      expect(sampler.beamAngle()).toBeCloseTo(150);
+    });
+
+    it("measures beams that aren't centered straight down", () => {
+      const upwards = create([90, 170, 180], { 0: [0, 0, 100] });
+      expect(upwards.beamAngle()).toBeCloseTo(10);
+
+      const sideways = create([0, 30, 40, 50], {
+        0: [0, 0, 100, 0],
+        90: [0, 0, 0, 0],
+        180: [0, 0, 0, 0],
+      });
+      expect(sideways.beamAngle()).toBeCloseTo(10);
+    });
+
+    it("ends the beam at the last vertical angle", () => {
+      expect(create([0, 90], { 0: [10, 10] }).beamAngle()).toBeCloseTo(180);
+      expect(create([0, 180], { 0: [10, 10] }).beamAngle()).toBeCloseTo(360);
+    });
+
+    it("returns zero when there is no light", () => {
+      expect(create([0, 90], { 0: [0, 0] }).beamAngle()).toBe(0);
+    });
+
+    it.each([0, -1, 1.1, NaN])("rejects a threshold of %d", (threshold) => {
+      const sampler = create([0, 90], { 0: [10, 0] });
+
+      expect(() => sampler.beamAngle({ threshold })).toThrow(RangeError);
+    });
+  });
 });

@@ -44,6 +44,20 @@ export interface IesSampler {
    * position is in meters, and in foot-candles when it is in feet.
    */
   illuminance(position: IesVector): number;
+
+  /**
+   * Returns the full beam angle in degrees, i.e. the smallest angle that contains
+   * all directions where the luminous intensity is at least `threshold` times its
+   * maximum. `threshold` defaults to 0.5, use 0.1 to get the field angle.
+   *
+   * This is measured in the vertical plane that contains the given horizontal angle
+   * and its opposite, which defaults to the 0-180 degree plane. The maximum is also
+   * from this plane. Returns zero if there is no light in the plane.
+   *
+   * If a light has several beams then the result covers all of them together, e.g. a
+   * light that shines both up and down has a very large beam angle.
+   */
+  beamAngle(options?: { horizontal?: number; threshold?: number }): number;
 }
 
 // Candela values for a set of horizontal angles
@@ -260,6 +274,68 @@ export function createSampler(iesData: IesData): IesSampler {
     );
   }
 
+  function beamAngle({
+    horizontal = 0,
+    threshold = 0.5,
+  }: { horizontal?: number; threshold?: number } = {}): number {
+    if (!(threshold > 0 && threshold <= 1)) {
+      throw RangeError(
+        "iesna: threshold must be greater than zero and at most one",
+      );
+    }
+
+    // The two halves of the plane
+    const halves = [horizontal, horizontal + 180].map((angle) =>
+      verticalAngles.map((vertical) => sampleCandela(vertical, angle)),
+    );
+
+    const maximum = Math.max(...halves.map((half) => Math.max(...half)));
+    if (maximum <= 0) {
+      return 0;
+    }
+
+    // Find the parts of the plane that are in the beam, as angles around a circle
+    // that goes up through the first half and back down through the second half
+    const target = maximum * threshold;
+    const arcs: [number, number][] = [];
+
+    halves.forEach((half, halfIndex) => {
+      for (let i = 0; i < half.length - 1; i++) {
+        const [a, b] = [half[i], half[i + 1]];
+        if (a < target && b < target) {
+          continue;
+        }
+
+        // The angle where the intensity crosses the target, if it does
+        const crossing = linearInterpolate(
+          verticalAngles[i],
+          verticalAngles[i + 1],
+          (target - a) / (b - a),
+        );
+
+        const start = a >= target ? verticalAngles[i] : crossing;
+        const end = b >= target ? verticalAngles[i + 1] : crossing;
+
+        arcs.push(halfIndex === 0 ? [start, end] : [360 - end, 360 - start]);
+      }
+    });
+
+    arcs.sort((a, b) => a[0] - b[0]);
+
+    // The beam is everything except for the largest gap between the arcs. The first
+    // gap is the one that goes through zero degrees.
+    let end = Math.max(...arcs.map((arc) => arc[1]));
+    let largestGap = arcs[0][0] + 360 - end;
+
+    end = arcs[0][1];
+    for (const arc of arcs) {
+      largestGap = Math.max(largestGap, arc[0] - end);
+      end = Math.max(end, arc[1]);
+    }
+
+    return 360 - largestGap;
+  }
+
   return {
     peakCandela,
 
@@ -276,5 +352,7 @@ export function createSampler(iesData: IesData): IesSampler {
         ? 0
         : candelaTowards(position) / distanceSquared;
     },
+
+    beamAngle,
   };
 }
