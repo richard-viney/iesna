@@ -1,4 +1,5 @@
 import bollard from "./bollard";
+import comet from "./comet";
 import cylinderNarrow from "./cylinder-narrow";
 import cylinderWide from "./cylinder-wide";
 import defined from "./defined";
@@ -26,6 +27,7 @@ import xArrowSoft from "./x-arrow-soft";
 
 export default [
   bollard,
+  comet,
   cylinderNarrow,
   cylinderWide,
   definedSpot,
