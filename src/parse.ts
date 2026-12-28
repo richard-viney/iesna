@@ -141,6 +141,16 @@ function readDocument(source: string): IesDocument {
   return { version, headers, labels, tilt, values };
 }
 
+function validateAscending(name: string, angles: number[]): void {
+  for (let i = 1; i < angles.length; i++) {
+    if (angles[i] <= angles[i - 1]) {
+      throw Error(
+        `iesna: ${name} angles aren't in ascending order, found ${angles[i]} after ${angles[i - 1]}`,
+      );
+    }
+  }
+}
+
 function parseIesData(document: IesDocument): IesData {
   let nextValueIndex = 0;
 
@@ -150,6 +160,16 @@ function parseIesData(document: IesDocument): IesData {
     }
 
     return document.values[nextValueIndex++];
+  }
+
+  function getNextCount(name: string): number {
+    const count = getNextValue();
+
+    if (!Number.isInteger(count) || count < 1) {
+      throw Error(`iesna: invalid number of ${name} "${count}"`);
+    }
+
+    return count;
   }
 
   function getNextValues(count: number): number[] {
@@ -163,7 +183,7 @@ function parseIesData(document: IesDocument): IesData {
 
   function getTiltData(): IesTiltData {
     const lampToLuminaireGeometry = getNextValue();
-    const count = getNextValue();
+    const count = getNextCount("tilt angles");
 
     return {
       lampToLuminaireGeometry,
@@ -180,8 +200,8 @@ function parseIesData(document: IesDocument): IesData {
     multiplier: getNextValue(),
   };
 
-  const verticalAngleCount = getNextValue();
-  const horizontalAngleCount = getNextValue();
+  const verticalAngleCount = getNextCount("vertical angles");
+  const horizontalAngleCount = getNextCount("horizontal angles");
 
   const photometricData = {
     goniometerType: getNextValue(),
@@ -224,6 +244,13 @@ function parseIesData(document: IesDocument): IesData {
     data.photometricData.candela.push(getNextValues(verticalAngleCount));
   }
 
+  if (nextValueIndex !== document.values.length) {
+    throw Error("iesna: parsing document found too many values");
+  }
+
+  validateAscending("vertical", data.photometricData.verticalAngles);
+  validateAscending("horizontal", data.photometricData.horizontalAngles);
+
   return data;
 }
 
@@ -233,10 +260,6 @@ function standardizeHorizontalAngles0(data: IesData): void {
     0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5, 180, 202.5, 225, 247.5, 270,
     292.5, 315, 337.5, 360,
   ];
-
-  if (data.photometricData.candela.length === 0) {
-    throw Error("iesna: incomplete candela data");
-  }
 
   const array = data.photometricData.candela[0];
 
@@ -364,20 +387,20 @@ function standardizeHorizontalAngles(data: IesData): void {
   const firstHorizontalAngle = horizontalAngles[0];
   const lastHorizontalAngle = horizontalAngles[horizontalAngles.length - 1];
 
-  if (lastHorizontalAngle === 0) {
+  if (firstHorizontalAngle === 0 && lastHorizontalAngle === 0) {
     standardizeHorizontalAngles0(data);
-  } else if (lastHorizontalAngle === 90) {
+  } else if (firstHorizontalAngle === 0 && lastHorizontalAngle === 90) {
     standardizeHorizontalAngles90(data);
-  } else if (lastHorizontalAngle === 180) {
+  } else if (firstHorizontalAngle === 0 && lastHorizontalAngle === 180) {
     standardizeHorizontalAngles180(data);
   } else if (firstHorizontalAngle === 90 && lastHorizontalAngle === 270) {
     standardizeHorizontalAngles270(data);
   } else if (isMissingHorizontalAngle360(data)) {
     standardizeHorizontalAngles360(data);
-  } else if (lastHorizontalAngle !== 360) {
+  } else if (firstHorizontalAngle !== 0 || lastHorizontalAngle !== 360) {
     throw Error(
       `iesna: unsupported horizontal angles from ${firstHorizontalAngle} to ${lastHorizontalAngle}, ` +
-        "expected a final angle of 0/90/180/360, 90 to 270, or a full sweep " +
+        "expected 0 to 0/90/180/360, 90 to 270, or a full sweep from 0 " +
         "missing only the 360 degree plane",
     );
   }

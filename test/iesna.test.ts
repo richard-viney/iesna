@@ -140,6 +140,9 @@ describe("IESNA", () => {
     { name: "starts at 45 degrees", angles: [45, 180, 270] },
     { name: "has a single 270 degree plane", angles: [270] },
     { name: "ends before 180 degrees", angles: [0, 170] },
+    { name: "is 45 to 90 degrees", angles: [45, 90] },
+    { name: "is 90 to 180 degrees", angles: [90, 180] },
+    { name: "is 45 to 360 degrees", angles: [45, 180, 360] },
   ])("rejects a sweep that $name", ({ angles }) => {
     expect(() => IESNA.parse(createIesDocument(angles))).toThrow(
       `unsupported horizontal angles from ${angles[0]} to ${angles[angles.length - 1]},`,
@@ -378,5 +381,35 @@ unexpected text
     { source: "IESNA91\nTILT=NONE\n1 2", error: "found too few values" },
   ])("rejects a document with error: $error", ({ source, error }) => {
     expect(() => IESNA.parse(source)).toThrow(error);
+  });
+
+  it.each([
+    { from: "10 10\n", to: "10 10 5\n", error: "found too many values" },
+    {
+      from: "0 90\n",
+      to: "90 0\n",
+      error: "vertical angles aren't in ascending",
+    },
+    {
+      from: "0 90\n",
+      to: "0 0\n",
+      error: "vertical angles aren't in ascending",
+    },
+    { from: "1 2 1 1 2", to: "1 0 1 1 2", error: 'vertical angles "0"' },
+    { from: "1 2 1 1 2", to: "1 1.5 1 1 2", error: 'vertical angles "1.5"' },
+    { from: "1 2 1 1 2", to: "1 2 -1 1 2", error: 'horizontal angles "-1"' },
+  ])("rejects $to with error: $error", ({ from, to, error }) => {
+    const source = createIesDocument([0]);
+
+    expect(source).toContain(from);
+    expect(() => IESNA.parse(source.replace(from, to))).toThrow(error);
+  });
+
+  it("rejects horizontal angles that aren't in ascending order", () => {
+    expect(() =>
+      IESNA.parse(createIesDocument([0, 270, 90, 180, 360])),
+    ).toThrow(
+      "horizontal angles aren't in ascending order, found 90 after 270",
+    );
   });
 });
