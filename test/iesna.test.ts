@@ -289,7 +289,7 @@ ${angles.map(() => row).join("\n")}`).photometricData;
   it("rejects an unknown goniometer type", () => {
     const source = createIesDocument([0]).replace("2 1 1 2", "2 1 4 2");
 
-    expect(() => IESNA.parse(source)).toThrow("unknown goniometer type 4");
+    expect(() => IESNA.parse(source)).toThrow('unknown goniometer type "4"');
   });
 
   it("parses headers", () => {
@@ -374,8 +374,8 @@ unexpected text
   });
 
   it.each([
-    { source: "", error: "failed reading document version" },
-    { source: "IESNA91\n[TEST] a", error: "missing TILT value" },
+    { source: "", error: "document is empty" },
+    { source: "IESNA91\n[TEST] a", error: "missing TILT line" },
     {
       source: "IESNA91\nTILT=NONE\n1 2 x",
       error: 'invalid number "x"',
@@ -388,13 +388,13 @@ unexpected text
       source: "IESNA91\nTILT=NONE\n1 1e999",
       error: 'invalid number "1e999"',
     },
-    { source: "IESNA91\nTILT=NONE\n1 2", error: "found too few values" },
+    { source: "IESNA91\nTILT=NONE\n1 2", error: "too few numbers" },
   ])("rejects a document with error: $error", ({ source, error }) => {
     expect(() => IESNA.parse(source)).toThrow(error);
   });
 
   it.each([
-    { from: "10 10\n", to: "10 10 5\n", error: "found too many values" },
+    { from: "10 10\n", to: "10 10 5\n", error: "too many numbers" },
     {
       from: "0 90\n",
       to: "90 0\n",
@@ -519,5 +519,26 @@ unexpected text
 
     expect(headers.MANUFAC?.[0].value).toBe("Acme");
     expect(headers.LAMP?.[0].value).toBeUndefined();
+  });
+
+  it.each([
+    { from: "TILT=NONE", to: "TILT", line: 9 },
+    { from: "\n1 1 1\n", to: "\n1 x 1\n", line: 5 },
+    { from: "1 2 1 1 2", to: "1 2 1 9 2", line: 4 },
+    { from: "1 2 1 1 2", to: "1 -2 1 1 2", line: 4 },
+    { from: "\n0 90\n", to: "\n0\n-90\n", line: 7 },
+    { from: "\n10 10\n", to: "\n10\n", line: 9 },
+    { from: "\n10 10\n", to: "\n10 10\n\n10\n", line: 10 },
+  ])("reports $to on line $line", ({ from, to, line }) => {
+    const source = createIesDocument([0]);
+    expect(source).toContain(from);
+
+    const parse = (): unknown => IESNA.parse(source.replace(from, to));
+
+    expect(parse).toThrow(IESNA.IesParseError);
+    expect(parse).toThrow(
+      expect.objectContaining({ name: "IesParseError", line }),
+    );
+    expect(parse).toThrow(`(line ${line})`);
   });
 });

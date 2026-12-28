@@ -1,10 +1,5 @@
+import { IesParseError } from "./errors";
 import type { IesData, IesHeaders, IesTiltData } from "./ies-data";
-
-function removeLeadingBlankLines(lines: string[]): void {
-  while (lines.length > 0 && lines[0].trim() === "") {
-    lines.shift();
-  }
-}
 
 const tiltRegex = /^\s*TILT\s*=(.*)$/i;
 
@@ -13,27 +8,58 @@ const tiltRegex = /^\s*TILT\s*=(.*)$/i;
 const versionRegex =
   /^(ANSI\s*\/\s*)?(IES(NA)?[\s:_-]*)?LM[\s_-]*63|^IES(NA)?[\s:_-]*(86|91)\b/i;
 
-// Reads the version line if there is one. LM-63-1986 documents don't have one,
-// and instead start with either a label or the TILT line.
-function readDocumentVersion(lines: string[]): string | undefined {
-  if (lines.length === 0) {
-    throw Error("iesna: failed reading document version");
+// Reads through the lines of an IES document
+class LineReader {
+  private readonly lines: string[];
+  private nextIndex = 0;
+
+  constructor(source: string) {
+    // Ignore everything after a DOS end-of-file character (Ctrl-Z)
+    const [content] = source.split("\x1a", 1);
+
+    this.lines = content.split(/\r\n|\r|\n/);
   }
 
-  const line = lines[0].trim();
+  // Returns the next line without moving past it
+  peek(): string | undefined {
+    return this.lines[this.nextIndex];
+  }
+
+  // Returns the next line and moves past it
+  read(): string | undefined {
+    return this.lines[this.nextIndex++];
+  }
+
+  // The 1-based number of the last line that was read
+  get lineNumber(): number {
+    return Math.max(1, Math.min(this.nextIndex, this.lines.length));
+  }
+}
+
+// Reads the version line if there is one. LM-63-1986 documents don't have one,
+// and instead start with either a label or the TILT line.
+function readVersion(reader: LineReader): string | undefined {
+  while (reader.peek()?.trim() === "") {
+    reader.read();
+  }
+
+  const line = reader.peek()?.trim();
+  if (line === undefined) {
+    throw new IesParseError("document is empty", 1);
+  }
 
   if (!versionRegex.test(line)) {
     return undefined;
   }
 
-  lines.shift();
+  reader.read();
 
   return line;
 }
 
 // Reads all lines prior to the TILT line. Lines that aren't a '[KEYWORD] value'
 // header are returned as labels, except for blank lines which are ignored.
-function readDocumentHeaders(lines: string[]): {
+function readHeaders(reader: LineReader): {
   headers: IesHeaders;
   labels: string[];
 } {
@@ -43,9 +69,13 @@ function readDocumentHeaders(lines: string[]): {
 
   let more: string[] | undefined = undefined;
 
-  while (lines.length > 0 && !tiltRegex.test(lines[0])) {
-    const line = lines[0].trim();
-    lines.shift();
+  for (;;) {
+    const line = reader.peek()?.trim();
+    if (line === undefined || tiltRegex.test(line)) {
+      break;
+    }
+
+    reader.read();
 
     const result = /^\[([^\]]*)\](.*)$/.exec(line);
     if (result === null) {
@@ -79,14 +109,12 @@ function readDocumentHeaders(lines: string[]): {
   return { headers, labels };
 }
 
-function readDocumentTilt(lines: string[]): string {
-  const result = lines.length > 0 ? tiltRegex.exec(lines[0]) : null;
+function readTilt(reader: LineReader): string {
+  const result = tiltRegex.exec(reader.read() ?? "");
 
   if (result === null) {
-    throw Error("iesna: missing TILT value");
+    throw new IesParseError("missing TILT line", reader.lineNumber);
   }
-
-  lines.shift();
 
   const tilt = result[1].trim();
   const keyword = tilt.toUpperCase();
@@ -94,134 +122,170 @@ function readDocumentTilt(lines: string[]): string {
   return keyword === "NONE" || keyword === "INCLUDE" ? keyword : tilt;
 }
 
-function readDocumentCandelaValues(lines: string[]): number[] {
-  const buffer = [];
+// Reads the numbers that make up the remainder of an IES document. Line breaks
+// between them aren't significant.
+class NumberReader {
+  private readonly values: number[] = [];
+  private readonly lineNumbers: number[] = [];
+  private readonly lastLineNumber: number;
+  private nextIndex = 0;
 
-  for (const line of lines) {
-    const elements = line.split(/[\s,]+/).filter((n) => n.length > 0);
+  constructor(reader: LineReader) {
+    let line: string | undefined;
+    while ((line = reader.read()) !== undefined) {
+      for (const element of line.split(/[\s,]+/)) {
+        if (element === "") {
+          continue;
+        }
 
-    for (const element of elements) {
-      const value = Number(element);
-      if (!Number.isFinite(value)) {
-        throw Error(`iesna: invalid number "${element}"`);
+        const value = Number(element);
+        if (!Number.isFinite(value)) {
+          throw new IesParseError(
+            `invalid number "${element}"`,
+            reader.lineNumber,
+          );
+        }
+
+        this.values.push(value);
+        this.lineNumbers.push(reader.lineNumber);
       }
-
-      buffer.push(value);
     }
+
+    this.lastLineNumber = reader.lineNumber;
   }
 
-  return buffer;
-}
+  // The line number of the last number that was read
+  get lineNumber(): number {
+    return this.lineNumbers[this.nextIndex - 1] ?? this.lastLineNumber;
+  }
 
-interface IesDocument {
-  version: string | undefined;
-  headers: IesHeaders;
-  labels: string[];
-  tilt: string;
-  values: number[];
-}
-
-function readDocument(source: string): IesDocument {
-  // Ignore everything after a DOS end-of-file character (Ctrl-Z)
-  const [content] = source.split("\x1a", 1);
-
-  const lines = content.split(/\r\n|\r|\n/);
-  removeLeadingBlankLines(lines);
-
-  const version = readDocumentVersion(lines);
-  const { headers, labels } = readDocumentHeaders(lines);
-  const tilt = readDocumentTilt(lines);
-  const values = readDocumentCandelaValues(lines);
-
-  return { version, headers, labels, tilt, values };
-}
-
-function validateAscending(name: string, angles: number[]): void {
-  for (let i = 1; i < angles.length; i++) {
-    if (angles[i] <= angles[i - 1]) {
-      throw Error(
-        `iesna: ${name} angles aren't in ascending order, found ${angles[i]} after ${angles[i - 1]}`,
+  read(): number {
+    if (this.nextIndex >= this.values.length) {
+      throw new IesParseError(
+        "document has too few numbers",
+        this.lastLineNumber,
       );
     }
-  }
-}
 
-function parseIesData(document: IesDocument): IesData {
-  let nextValueIndex = 0;
-
-  function getNextValue(): number {
-    if (nextValueIndex >= document.values.length) {
-      throw Error("iesna: parsing document found too few values");
-    }
-
-    return document.values[nextValueIndex++];
+    return this.values[this.nextIndex++];
   }
 
-  function getNextCount(name: string): number {
-    const count = getNextValue();
+  readCount(name: string): number {
+    const count = this.read();
 
     if (!Number.isInteger(count) || count < 1) {
-      throw Error(`iesna: invalid number of ${name} "${count}"`);
+      throw new IesParseError(
+        `invalid number of ${name} "${count}"`,
+        this.lineNumber,
+      );
     }
 
     return count;
   }
 
-  function getNextValues(count: number): number[] {
+  readList(count: number): number[] {
     const values: number[] = [];
     for (let i = 0; i < count; i++) {
-      values.push(getNextValue());
+      values.push(this.read());
     }
 
     return values;
   }
 
-  function getTiltData(): IesTiltData {
-    const lampToLuminaireGeometry = getNextValue();
-    const count = getNextCount("tilt angles");
+  readAscendingList(name: string, count: number): number[] {
+    const values: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const value = this.read();
 
-    return {
-      lampToLuminaireGeometry,
-      angles: getNextValues(count),
-      multipliers: getNextValues(count),
-    };
+      if (i > 0 && value <= values[i - 1]) {
+        throw new IesParseError(
+          `${name} aren't in ascending order, found ${value} after ${values[i - 1]}`,
+          this.lineNumber,
+        );
+      }
+
+      values.push(value);
+    }
+
+    return values;
   }
 
-  const tiltData = document.tilt === "INCLUDE" ? getTiltData() : undefined;
+  expectEnd(): void {
+    if (this.nextIndex < this.values.length) {
+      throw new IesParseError(
+        "document has too many numbers",
+        this.lineNumbers[this.nextIndex],
+      );
+    }
+  }
+}
+
+function readTiltData(numbers: NumberReader): IesTiltData {
+  const lampToLuminaireGeometry = numbers.read();
+  const count = numbers.readCount("tilt angles");
+
+  return {
+    lampToLuminaireGeometry,
+    angles: numbers.readAscendingList("tilt angles", count),
+    multipliers: numbers.readList(count),
+  };
+}
+
+function readGoniometerType(numbers: NumberReader): number {
+  const value = numbers.read();
+
+  if (value !== 1 && value !== 2 && value !== 3) {
+    throw new IesParseError(
+      `unknown goniometer type "${value}"`,
+      numbers.lineNumber,
+    );
+  }
+
+  return value;
+}
+
+function readDocument(source: string): IesData {
+  const reader = new LineReader(source);
+
+  const version = readVersion(reader);
+  const { headers, labels } = readHeaders(reader);
+  const tilt = readTilt(reader);
+
+  const numbers = new NumberReader(reader);
+
+  const tiltData = tilt === "INCLUDE" ? readTiltData(numbers) : undefined;
 
   const lamp = {
-    lampCount: getNextValue(),
-    lumensPerLamp: getNextValue(),
-    multiplier: getNextValue(),
+    lampCount: numbers.read(),
+    lumensPerLamp: numbers.read(),
+    multiplier: numbers.read(),
   };
 
-  const verticalAngleCount = getNextCount("vertical angles");
-  const horizontalAngleCount = getNextCount("horizontal angles");
+  const verticalAngleCount = numbers.readCount("vertical angles");
+  const horizontalAngleCount = numbers.readCount("horizontal angles");
 
   const photometricData = {
-    goniometerType: getNextValue(),
+    goniometerType: readGoniometerType(numbers),
     verticalAngles: [],
     horizontalAngles: [],
     candela: [],
   };
 
-  const units = getNextValue();
+  const units = numbers.read();
 
   const dim = {
-    width: getNextValue(),
-    length: getNextValue(),
-    height: getNextValue(),
+    width: numbers.read(),
+    length: numbers.read(),
+    height: numbers.read(),
   };
 
-  const ballastFactor = getNextValue();
-  const ballastLampPhotometricFactor = getNextValue();
-  const inputWatts = getNextValue();
+  const ballastFactor = numbers.read();
+  const ballastLampPhotometricFactor = numbers.read();
+  const inputWatts = numbers.read();
 
   // LM-63-2019 replaced the ballast-lamp photometric factor with a code for how
   // the file was generated, which must not be used to scale candela values
-  const electricalData = /LM[\s_-]*63[\s_-]*(20)?19\b/i.test(
-    document.version ?? "",
-  )
+  const electricalData = /LM[\s_-]*63[\s_-]*(20)?19\b/i.test(version ?? "")
     ? {
         ballastFactor,
         ballastLampPhotometricFactor: 1,
@@ -231,10 +295,10 @@ function parseIesData(document: IesDocument): IesData {
     : { ballastFactor, ballastLampPhotometricFactor, inputWatts };
 
   const data: IesData = {
-    version: document.version,
-    headers: document.headers,
-    labels: document.labels,
-    tilt: document.tilt,
+    version,
+    headers,
+    labels,
+    tilt,
     ...(tiltData && { tiltData }),
     lamp,
     photometricData,
@@ -243,19 +307,20 @@ function parseIesData(document: IesDocument): IesData {
     electricalData,
   };
 
-  data.photometricData.verticalAngles = getNextValues(verticalAngleCount);
-  data.photometricData.horizontalAngles = getNextValues(horizontalAngleCount);
+  data.photometricData.verticalAngles = numbers.readAscendingList(
+    "vertical angles",
+    verticalAngleCount,
+  );
+  data.photometricData.horizontalAngles = numbers.readAscendingList(
+    "horizontal angles",
+    horizontalAngleCount,
+  );
 
   for (let i = 0; i < horizontalAngleCount; i++) {
-    data.photometricData.candela.push(getNextValues(verticalAngleCount));
+    data.photometricData.candela.push(numbers.readList(verticalAngleCount));
   }
 
-  if (nextValueIndex !== document.values.length) {
-    throw Error("iesna: parsing document found too many values");
-  }
-
-  validateAscending("vertical", data.photometricData.verticalAngles);
-  validateAscending("horizontal", data.photometricData.horizontalAngles);
+  numbers.expectEnd();
 
   return data;
 }
@@ -415,16 +480,15 @@ function standardizeHorizontalAngles(data: IesData): void {
 }
 
 /**
- * Parses the given IES document into an IesData object. Throws an exception if
- * an error occurs.
+ * Parses the given IES document into an IesData object. Throws an
+ * `IesParseError` if the document isn't valid.
  *
  * Type C photometric data is expanded to a full 360 degree horizontal sweep.
  * Type A and Type B photometric data is returned exactly as it is in the
  * document, and can't be sampled or rendered.
  */
 export function parse(source: string): IesData {
-  const iesDocument = readDocument(source);
-  const iesData = parseIesData(iesDocument);
+  const iesData = readDocument(source);
 
   const { goniometerType } = iesData.photometricData;
   if (goniometerType === 1) {
@@ -433,8 +497,6 @@ export function parse(source: string): IesData {
     }
 
     standardizeHorizontalAngles(iesData);
-  } else if (goniometerType !== 2 && goniometerType !== 3) {
-    throw Error(`iesna: unknown goniometer type ${goniometerType}`);
   }
 
   return iesData;
