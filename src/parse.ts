@@ -70,12 +70,7 @@ function readDocumentTilt(lines: string[]): string {
 function readDocumentCandelaValues(lines: string[]): number[] {
   const buffer = [];
 
-  while (true) {
-    const line = lines.shift();
-    if (line === undefined) {
-      break;
-    }
-
+  for (const line of lines) {
     const elements = line
       .replace(/(\t|,)/g, " ")
       .split(" ")
@@ -115,14 +110,14 @@ function readDocument(source: string): IesDocument {
 }
 
 function parseIesData(document: IesDocument): IesData {
-  function getNextValue(): number {
-    const value = document.values.shift();
+  let nextValueIndex = 0;
 
-    if (value === undefined) {
+  function getNextValue(): number {
+    if (nextValueIndex >= document.values.length) {
       throw Error("iesna: parsing document found too few values");
     }
 
-    return value;
+    return document.values[nextValueIndex++];
   }
 
   const lamp = {

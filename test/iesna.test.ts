@@ -231,4 +231,20 @@ TILT=NONE
     // Anything past the final vertical angle has no light
     expect(IESNA.sample({ iesData, x: 1, y: -0.01, z: 0 })).toBe(0);
   });
+
+  it("parses large documents quickly", () => {
+    const count = 721;
+    const angles = Array.from({ length: count }, (_, i) => i / 2);
+    const row = angles.join(" ");
+    const { candela } = IESNA.parse(`IESNA:LM-63-2002
+TILT=NONE
+1 1 1 ${count} ${count} 1 2 0 0 0
+1 1 1
+${row}
+${row}
+${angles.map(() => row).join("\n")}`).photometricData;
+
+    expect(candela).toHaveLength(count);
+    expect(candela[count - 1][count - 1]).toBe(360);
+  });
 });
