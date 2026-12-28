@@ -23,6 +23,7 @@ class DemoApp {
     const inputElements = [
       this.iesLightTextArea,
       this.distanceSlider,
+      this.horizontalAngleSlider,
       this.zoomSlider,
       this.brightnessSlider,
     ];
@@ -61,11 +62,12 @@ class DemoApp {
       iesData,
       canvas: this.canvas,
       distance: Number(this.distanceSlider.value),
-      zoom: Number(this.zoomSlider.value),
+      viewWidth: 5 / Number(this.zoomSlider.value),
+      horizontalAngle: Number(this.horizontalAngleSlider.value),
       convertSampleToRGB: (sample): [number, number, number] => [
         sample * brightness,
-        sample * 0.89 * brightness,
-        sample * 0.77 * brightness,
+        sample * brightness * 0.77,
+        sample * brightness * 0.55,
       ],
     });
   }
@@ -76,6 +78,9 @@ class DemoApp {
   ) as HTMLSelectElement;
   private readonly distanceSlider = document.getElementById(
     "distance",
+  ) as HTMLInputElement;
+  private readonly horizontalAngleSlider = document.getElementById(
+    "horizontal-angle",
   ) as HTMLInputElement;
   private readonly zoomSlider = document.getElementById(
     "zoom",
