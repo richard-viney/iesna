@@ -20,9 +20,10 @@
     "dev": "vite",
     "format": "prettier --write \"**/*.js\" \"**/*.ts\"",
     "format:check": "prettier --check \"**/*.js\" \"**/*.ts\"",
-    "lint": "eslint src",
-    "prepare": "tsc && tsc-esm-fix --target=dist",
-    "test": "vitest"
+    "lint": "eslint src test demo ies-lights vite.config.ts",
+    "prepare": "tsc -p tsconfig.build.json && tsc-esm-fix --target=dist",
+    "test": "vitest",
+    "typecheck": "tsc"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

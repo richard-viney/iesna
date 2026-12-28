@@ -1,15 +1,13 @@
 {
-  "include": ["src/index.ts"],
+  "include": ["src", "test", "demo", "ies-lights", "vite.config.ts"],
 
   "compilerOptions": {
-    "rootDir": "src",
-    "outDir": "dist",
+    "noEmit": true,
 
     "target": "ES2022",
     "module": "ES2022",
     "moduleResolution": "bundler",
-
-    "declaration": true,
+    "skipLibCheck": true,
 
     "strict": true,
     "forceConsistentCasingInFileNames": true,

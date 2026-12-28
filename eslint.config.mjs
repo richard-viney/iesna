@@ -13,7 +13,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/**/*.ts"],
+    files: ["**/*.ts"],
     ignores: ["dist/"],
     rules: {
       // "no-console": "warn",
