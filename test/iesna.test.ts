@@ -247,4 +247,32 @@ ${angles.map(() => row).join("\n")}`).photometricData;
     expect(candela).toHaveLength(count);
     expect(candela[count - 1][count - 1]).toBe(360);
   });
+
+  it("parses TILT=INCLUDE data", () => {
+    const source = createIesDocument([0, 90, 180, 270, 360]);
+    const expected = IESNA.parse(source);
+
+    expect(expected.tilt).toBe("NONE");
+    expect(expected).not.toHaveProperty("tiltData");
+
+    expect(
+      IESNA.parse(
+        source.replace("TILT=NONE", "TILT=INCLUDE\n1\n3\n0 45 90\n1 0.9 0.8"),
+      ),
+    ).toEqual({
+      ...expected,
+      tilt: "INCLUDE",
+      tiltData: {
+        lampToLuminaireGeometry: 1,
+        angles: [0, 45, 90],
+        multipliers: [1, 0.9, 0.8],
+      },
+    });
+  });
+
+  it("returns the name of a separate TILT file", () => {
+    const source = createIesDocument([0]).replace("=NONE", "=Lamp.tlt");
+
+    expect(IESNA.parse(source).tilt).toBe("Lamp.tlt");
+  });
 });

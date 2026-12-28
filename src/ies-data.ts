@@ -6,7 +6,11 @@ export interface IesData {
 
   headers: IesHeaders; // IES headers
 
-  tilt: string; // IES tilt string
+  // Either 'NONE', 'INCLUDE', or the name of a separate TILT file. Sampling and
+  // rendering don't apply tilt multipliers.
+  tilt: string;
+
+  tiltData?: IesTiltData; // Only present when tilt is 'INCLUDE'
 
   lamp: {
     lampCount: number;
@@ -35,6 +39,17 @@ export interface IesData {
     horizontalAngles: number[];
     candela: number[][]; // Candela values
   };
+}
+
+/**
+ * Describes how lamp output varies with the tilt angle of the luminaire.
+ */
+export interface IesTiltData {
+  // (1) Lamp base vertical | (2) Lamp stays horizontal when tilted |
+  // (3) Lamp doesn't stay horizontal when tilted
+  lampToLuminaireGeometry: number;
+  angles: number[];
+  multipliers: number[]; // Candela multiplying factor for each angle
 }
 
 /**

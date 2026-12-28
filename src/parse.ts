@@ -1,4 +1,4 @@
-import type { IesData, IesHeaders } from "./ies-data";
+import type { IesData, IesHeaders, IesTiltData } from "./ies-data";
 
 function removeLeadingBlankLines(lines: string[]): void {
   while (lines.length > 0 && lines[0].trim() === "") {
@@ -64,7 +64,10 @@ function readDocumentTilt(lines: string[]): string {
 
   lines.shift();
 
-  return result[1].trim();
+  const tilt = result[1].trim();
+  const keyword = tilt.toUpperCase();
+
+  return keyword === "NONE" || keyword === "INCLUDE" ? keyword : tilt;
 }
 
 function readDocumentCandelaValues(lines: string[]): number[] {
@@ -120,6 +123,28 @@ function parseIesData(document: IesDocument): IesData {
     return document.values[nextValueIndex++];
   }
 
+  function getNextValues(count: number): number[] {
+    const values: number[] = [];
+    for (let i = 0; i < count; i++) {
+      values.push(getNextValue());
+    }
+
+    return values;
+  }
+
+  function getTiltData(): IesTiltData {
+    const lampToLuminaireGeometry = getNextValue();
+    const count = getNextValue();
+
+    return {
+      lampToLuminaireGeometry,
+      angles: getNextValues(count),
+      multipliers: getNextValues(count),
+    };
+  }
+
+  const tiltData = document.tilt === "INCLUDE" ? getTiltData() : undefined;
+
   const lamp = {
     lampCount: getNextValue(),
     lumensPerLamp: getNextValue(),
@@ -154,6 +179,7 @@ function parseIesData(document: IesDocument): IesData {
     version: document.version,
     headers: document.headers,
     tilt: document.tilt,
+    ...(tiltData && { tiltData }),
     lamp,
     photometricData,
     units,
@@ -161,22 +187,11 @@ function parseIesData(document: IesDocument): IesData {
     electricalData,
   };
 
-  // Unpack vertical angles
-  for (let i = 0; i < verticalAngleCount; i++) {
-    data.photometricData.verticalAngles.push(getNextValue());
-  }
+  data.photometricData.verticalAngles = getNextValues(verticalAngleCount);
+  data.photometricData.horizontalAngles = getNextValues(horizontalAngleCount);
 
-  // Unpack horizontal angles
   for (let i = 0; i < horizontalAngleCount; i++) {
-    data.photometricData.horizontalAngles.push(getNextValue());
-  }
-
-  // Unpack candela values
-  for (let i = 0; i < horizontalAngleCount; i++) {
-    data.photometricData.candela.push([]);
-    for (let j = 0; j < verticalAngleCount; j++) {
-      data.photometricData.candela[i].push(getNextValue());
-    }
+    data.photometricData.candela.push(getNextValues(verticalAngleCount));
   }
 
   return data;
