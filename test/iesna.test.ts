@@ -500,4 +500,15 @@ unexpected text
       ).toEqual(IESNA.parse(source));
     },
   );
+
+  it("rejects a single vertical angle", () => {
+    const source = createIesDocument([0])
+      .replace("1 2 1 1 2", "1 1 1 1 2")
+      .replace("\n0 90\n", "\n0\n")
+      .replace("10 10", "10");
+
+    expect(() => IESNA.parse(source)).toThrow(
+      "at least two vertical angles are required",
+    );
+  });
 });

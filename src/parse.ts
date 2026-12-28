@@ -432,6 +432,10 @@ export function parse(source: string): IesData {
 
   const { goniometerType } = iesData.photometricData;
   if (goniometerType === 1) {
+    if (iesData.photometricData.verticalAngles.length < 2) {
+      throw Error("iesna: at least two vertical angles are required");
+    }
+
     standardizeHorizontalAngles(iesData);
   } else if (goniometerType !== 2 && goniometerType !== 3) {
     throw Error(`iesna: unknown goniometer type ${goniometerType}`);
