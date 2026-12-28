@@ -241,8 +241,7 @@ ${angles.map(() => row).join("\n")}`).photometricData;
     const source = createIesDocument([0, 90, 180, 270, 360]);
     const expected = IESNA.parse(source);
 
-    expect(expected.tilt).toBe("NONE");
-    expect(expected).not.toHaveProperty("tiltData");
+    expect(expected.tilt).toEqual({ type: "none" });
 
     expect(
       IESNA.parse(
@@ -250,8 +249,8 @@ ${angles.map(() => row).join("\n")}`).photometricData;
       ),
     ).toEqual({
       ...expected,
-      tilt: "INCLUDE",
-      tiltData: {
+      tilt: {
+        type: "include",
         lampToLuminaireGeometry: 1,
         angles: [0, 45, 90],
         multipliers: [1, 0.9, 0.8],
@@ -262,17 +261,23 @@ ${angles.map(() => row).join("\n")}`).photometricData;
   it("returns the name of a separate TILT file", () => {
     const source = createIesDocument([0]).replace("=NONE", "=Lamp.tlt");
 
-    expect(IESNA.parse(source).tilt).toBe("Lamp.tlt");
+    expect(IESNA.parse(source).tilt).toEqual({
+      type: "file",
+      filename: "Lamp.tlt",
+    });
   });
 
-  it.each([2, 3])("parses but doesn't sample goniometer type %i", (type) => {
+  it.each([
+    [2, "B"],
+    [3, "A"],
+  ])("parses but doesn't sample photometric type %i (%s)", (type, name) => {
     const angles = [-90, 0, 90];
     const iesData = IESNA.parse(
       createIesDocument(angles).replace("2 3 1 2", `2 3 ${type} 2`),
     );
 
     expect(iesData.photometricData).toEqual({
-      goniometerType: type,
+      photometricType: name,
       verticalAngles: [0, 90],
       horizontalAngles: angles,
       candela: [
@@ -286,10 +291,10 @@ ${angles.map(() => row).join("\n")}`).photometricData;
     );
   });
 
-  it("rejects an unknown goniometer type", () => {
+  it("rejects an unknown photometric type", () => {
     const source = createIesDocument([0]).replace("2 1 1 2", "2 1 4 2");
 
-    expect(() => IESNA.parse(source)).toThrow('unknown goniometer type "4"');
+    expect(() => IESNA.parse(source)).toThrow('unknown photometric type "4"');
   });
 
   it("parses headers", () => {
@@ -323,7 +328,7 @@ unexpected text
       ["__proto__", [{ value: "b", more: [] }]],
     ]);
     expect(labels).toEqual(["unexpected text"]);
-    expect(tilt).toBe("NONE");
+    expect(tilt).toEqual({ type: "none" });
   });
 
   it.each([
@@ -540,5 +545,26 @@ unexpected text
       expect.objectContaining({ name: "IesParseError", line }),
     );
     expect(parse).toThrow(`(line ${line})`);
+  });
+
+  it.each([
+    [1, "feet"],
+    [2, "meters"],
+  ])("parses units %i as %s", (value, units) => {
+    const source = createIesDocument([0]).replace(
+      "2 1 1 2 0 0 0",
+      `2 1 1 ${value} 3 4 5`,
+    );
+
+    expect(IESNA.parse(source)).toMatchObject({
+      units,
+      luminousOpening: { width: 3, length: 4, height: 5 },
+    });
+  });
+
+  it("rejects unknown units", () => {
+    const source = createIesDocument([0]).replace("2 1 1 2", "2 1 1 7");
+
+    expect(() => IESNA.parse(source)).toThrow('unknown units "7"');
   });
 });

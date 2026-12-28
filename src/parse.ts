@@ -1,5 +1,5 @@
 import { IesParseError } from "./errors";
-import type { IesData, IesHeaders, IesTiltData } from "./ies-data";
+import type { IesData, IesHeaders, IesTilt } from "./ies-data";
 
 const tiltRegex = /^\s*TILT\s*=(.*)$/i;
 
@@ -220,28 +220,40 @@ class NumberReader {
   }
 }
 
-function readTiltData(numbers: NumberReader): IesTiltData {
+function readTiltData(numbers: NumberReader, tilt: string): IesTilt {
+  if (tilt === "NONE") {
+    return { type: "none" };
+  }
+
+  if (tilt !== "INCLUDE") {
+    return { type: "file", filename: tilt };
+  }
+
   const lampToLuminaireGeometry = numbers.read();
   const count = numbers.readCount("tilt angles");
 
   return {
+    type: "include",
     lampToLuminaireGeometry,
     angles: numbers.readAscendingList("tilt angles", count),
     multipliers: numbers.readList(count),
   };
 }
 
-function readGoniometerType(numbers: NumberReader): number {
+// Reads a number that identifies one of the given options
+function readOption<T>(
+  numbers: NumberReader,
+  name: string,
+  options: Record<number, T | undefined>,
+): T {
   const value = numbers.read();
+  const option = options[value];
 
-  if (value !== 1 && value !== 2 && value !== 3) {
-    throw new IesParseError(
-      `unknown goniometer type "${value}"`,
-      numbers.lineNumber,
-    );
+  if (option === undefined) {
+    throw new IesParseError(`unknown ${name} "${value}"`, numbers.lineNumber);
   }
 
-  return value;
+  return option;
 }
 
 function readDocument(source: string): IesData {
@@ -249,11 +261,11 @@ function readDocument(source: string): IesData {
 
   const version = readVersion(reader);
   const { headers, labels } = readHeaders(reader);
-  const tilt = readTilt(reader);
+  const tiltLine = readTilt(reader);
 
   const numbers = new NumberReader(reader);
 
-  const tiltData = tilt === "INCLUDE" ? readTiltData(numbers) : undefined;
+  const tilt = readTiltData(numbers, tiltLine);
 
   const lamp = {
     lampCount: numbers.read(),
@@ -264,16 +276,18 @@ function readDocument(source: string): IesData {
   const verticalAngleCount = numbers.readCount("vertical angles");
   const horizontalAngleCount = numbers.readCount("horizontal angles");
 
-  const photometricData = {
-    goniometerType: readGoniometerType(numbers),
-    verticalAngles: [],
-    horizontalAngles: [],
-    candela: [],
-  };
+  const photometricType = readOption(numbers, "photometric type", {
+    1: "C" as const,
+    2: "B" as const,
+    3: "A" as const,
+  });
 
-  const units = numbers.read();
+  const units = readOption(numbers, "units", {
+    1: "feet" as const,
+    2: "meters" as const,
+  });
 
-  const dim = {
+  const luminousOpening = {
     width: numbers.read(),
     length: numbers.read(),
     height: numbers.read(),
@@ -294,35 +308,38 @@ function readDocument(source: string): IesData {
       }
     : { ballastFactor, ballastLampPhotometricFactor, inputWatts };
 
-  const data: IesData = {
-    version,
-    headers,
-    labels,
-    tilt,
-    ...(tiltData && { tiltData }),
-    lamp,
-    photometricData,
-    units,
-    dim,
-    electricalData,
-  };
-
-  data.photometricData.verticalAngles = numbers.readAscendingList(
+  const verticalAngles = numbers.readAscendingList(
     "vertical angles",
     verticalAngleCount,
   );
-  data.photometricData.horizontalAngles = numbers.readAscendingList(
+  const horizontalAngles = numbers.readAscendingList(
     "horizontal angles",
     horizontalAngleCount,
   );
 
+  const candela: number[][] = [];
   for (let i = 0; i < horizontalAngleCount; i++) {
-    data.photometricData.candela.push(numbers.readList(verticalAngleCount));
+    candela.push(numbers.readList(verticalAngleCount));
   }
 
   numbers.expectEnd();
 
-  return data;
+  return {
+    version,
+    headers,
+    labels,
+    tilt,
+    lamp,
+    units,
+    luminousOpening,
+    electricalData,
+    photometricData: {
+      photometricType,
+      verticalAngles,
+      horizontalAngles,
+      candela,
+    },
+  };
 }
 
 // Standardizes IES data that has no horizontal sweep by repeating samples.
@@ -490,8 +507,7 @@ function standardizeHorizontalAngles(data: IesData): void {
 export function parse(source: string): IesData {
   const iesData = readDocument(source);
 
-  const { goniometerType } = iesData.photometricData;
-  if (goniometerType === 1) {
+  if (iesData.photometricData.photometricType === "C") {
     if (iesData.photometricData.verticalAngles.length < 2) {
       throw Error("iesna: at least two vertical angles are required");
     }

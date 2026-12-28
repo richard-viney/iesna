@@ -25,7 +25,7 @@ export function sample({
   y: number;
   z: number;
 }): number {
-  if (iesData.photometricData.goniometerType !== 1) {
+  if (iesData.photometricData.photometricType !== "C") {
     throw Error("iesna: only Type C photometric data can be sampled");
   }
 
