@@ -10,7 +10,6 @@
   "type": "module",
   "files": [
     "dist",
-    "src",
     "LICENSE.md",
     "README.md"
   ],
@@ -35,7 +34,7 @@
     "format": "prettier --write \"**/*.js\" \"**/*.ts\"",
     "format:check": "prettier --check \"**/*.js\" \"**/*.ts\"",
     "lint": "eslint src test demo ies-lights vite.config.ts",
-    "prepare": "tsc -p tsconfig.build.json && tsc-esm-fix --target=dist",
+    "prepare": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && tsc-esm-fix --target=dist",
     "test": "vitest",
     "typecheck": "tsc"
   },
