@@ -7,12 +7,23 @@ export interface RenderToCanvasOptions {
   canvas: HTMLCanvasElement | OffscreenCanvas;
 
   /**
-   * Distance from the light to the wall that is rendered. Defaults to 1.
+   * What is rendered. Defaults to 'wall'.
+   *
+   * A wall is to the side of the light, in the direction of `horizontalAngle`, with
+   * the light level with the center of the canvas.
+   *
+   * A floor is below the light, with the light directly above the center of the
+   * canvas. The direction of `horizontalAngle` is at the top of the canvas.
+   */
+  view?: "wall" | "floor";
+
+  /**
+   * Distance from the light to the surface. Defaults to 1.
    */
   distance?: number;
 
   /**
-   * Width of the area of the wall that is rendered, in the same units as
+   * Width of the area of the surface that is rendered, in the same units as
    * `distance`. Its height is set by the aspect ratio of the canvas. Defaults to
    * 4.
    */
@@ -20,21 +31,23 @@ export interface RenderToCanvasOptions {
 
   /**
    * The horizontal angle, in degrees, of the direction from the light to the
-   * wall. Only light within 90 degrees of this reaches the wall, so use different
-   * angles to see all of a light that isn't symmetric. Defaults to 270.
+   * wall, or that is at the top of the canvas for a floor. Defaults to 270.
+   *
+   * Only light within 90 degrees of this reaches a wall, so use different angles to
+   * see all of a light that isn't symmetric.
    */
   horizontalAngle?: number;
 
   /**
-   * Returns the color of a point on the wall as linear red, green, and blue values
+   * Returns the color of a point on the surface as linear red, green, and blue values
    * in the range 0-1. These are converted to sRGB for the canvas, so a light can be
    * tinted or made brighter by multiplying them. Defaults to a shade of gray.
    *
-   * `illuminance` is the illuminance of the wall. This is lower than what is
-   * returned by `IesSampler.illuminance()` when light hits the wall at an angle.
+   * `illuminance` is the illuminance of the surface. This is lower than what is
+   * returned by `IesSampler.illuminance()` when light hits the surface at an angle.
    *
    * `relativeIlluminance` is the same value scaled to the range 0-1, where 1 is
-   * the light's peak candela shining directly onto the closest point on the wall.
+   * the light's peak candela shining directly onto the closest point on the surface.
    */
   convertSampleToRGB?: (
     relativeIlluminance: number,
@@ -56,9 +69,8 @@ function validatePositive(name: string, value: number): void {
 }
 
 /**
- * Renders the light described by the given IES data shining onto a wall, as seen
- * from the light. The light is level with the center of the canvas, and the entire
- * canvas is rendered into.
+ * Renders the light described by the given IES data shining onto a wall or floor,
+ * as seen from the light. The entire canvas is rendered into.
  *
  * Throws an `IesUnsupportedError` if the IES data can't be sampled, see
  * `createSampler()`.
@@ -66,6 +78,7 @@ function validatePositive(name: string, value: number): void {
 export function renderToCanvas({
   iesData,
   canvas,
+  view = "wall",
   distance = 1,
   viewWidth = 4,
   horizontalAngle = 270,
@@ -75,6 +88,11 @@ export function renderToCanvas({
     value,
   ],
 }: RenderToCanvasOptions): void {
+  // This is only possible when type checking isn't being used
+  if (view !== "wall" && view !== "floor") {
+    throw RangeError("iesna: view must be 'wall' or 'floor'");
+  }
+
   validatePositive("distance", distance);
   validatePositive("viewWidth", viewWidth);
 
@@ -96,8 +114,8 @@ export function renderToCanvas({
 
   const imageData = context.createImageData(width, height);
 
-  // Horizontal unit vector from the light to the wall. The unit vector to the
-  // right along the wall is this rotated by 90 degrees.
+  // Unit vector in the direction of the horizontal angle. The unit vector to the
+  // right on the canvas is this rotated by 90 degrees.
   const angle = (horizontalAngle * Math.PI) / 180;
   const forwardX = Math.cos(angle);
   const forwardZ = -Math.sin(angle);
@@ -106,26 +124,30 @@ export function renderToCanvas({
 
   const pixelSize = viewWidth / width;
 
-  // Converts illuminance to be relative to the brightest it could be on the wall
+  // Converts illuminance to be relative to the brightest it could be on the surface
   const relativeScale =
     sampler.peakCandela > 0 ? (distance * distance) / sampler.peakCandela : 0;
 
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const right = (x - width / 2 + 0.5) * pixelSize;
-      const down = (y - height / 2 + 0.5) * pixelSize;
+  for (let row = 0; row < height; row++) {
+    for (let column = 0; column < width; column++) {
+      const right = (column - width / 2 + 0.5) * pixelSize;
+      const down = (row - height / 2 + 0.5) * pixelSize;
 
-      // The wall doesn't face the light other than at its closest point, so scale
+      // The surface doesn't face the light other than at its closest point, so scale
       // by the cosine of the angle that light hits it at
       const cosine =
         distance / Math.sqrt(distance * distance + right * right + down * down);
 
+      // Moving down the canvas goes down a wall, and backwards along a floor
+      const [forward, y] =
+        view === "floor" ? [-down, -distance] : [distance, -down];
+
       const illuminance =
         cosine *
         sampler.illuminance({
-          x: forwardX * distance + rightX * right,
-          y: -down,
-          z: forwardZ * distance + rightZ * right,
+          x: forwardX * forward + rightX * right,
+          y,
+          z: forwardZ * forward + rightZ * right,
         });
 
       const [r, g, b] = convertSampleToRGB(
@@ -133,7 +155,7 @@ export function renderToCanvas({
         illuminance,
       );
 
-      const index = (y * width + x) * 4;
+      const index = (row * width + column) * 4;
       imageData.data[index] = linearToSRGB(r) * 255;
       imageData.data[index + 1] = linearToSRGB(g) * 255;
       imageData.data[index + 2] = linearToSRGB(b) * 255;

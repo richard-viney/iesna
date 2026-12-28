@@ -22,6 +22,7 @@ class DemoApp {
   private addEventListeners(): void {
     const inputElements = [
       this.iesLightTextArea,
+      this.viewDropdown,
       this.distanceSlider,
       this.horizontalAngleSlider,
       this.zoomSlider,
@@ -61,6 +62,7 @@ class DemoApp {
     IESNA.renderToCanvas({
       iesData,
       canvas: this.canvas,
+      view: this.viewDropdown.value === "floor" ? "floor" : "wall",
       distance: Number(this.distanceSlider.value),
       viewWidth: 5 / Number(this.zoomSlider.value),
       horizontalAngle: Number(this.horizontalAngleSlider.value),
@@ -75,6 +77,9 @@ class DemoApp {
   private readonly canvas = document.getElementsByTagName("canvas")[0];
   private readonly iesLightDropdown = document.getElementById(
     "light",
+  ) as HTMLSelectElement;
+  private readonly viewDropdown = document.getElementById(
+    "view",
   ) as HTMLSelectElement;
   private readonly distanceSlider = document.getElementById(
     "distance",

@@ -48,12 +48,13 @@ This renders the light shining onto a wall, with a brightness of 1 being the
 light's peak candela shining directly onto the closest point on the wall. The
 following options are available:
 
-| Option               | Default | Description                                               |
-| -------------------- | ------- | --------------------------------------------------------- |
-| `distance`           | 1       | Distance from the light to the wall                       |
-| `viewWidth`          | 4       | Width of the visible area of the wall                     |
-| `horizontalAngle`    | 270     | Horizontal angle that the wall is at, in degrees          |
-| `convertSampleToRGB` | Gray    | Returns the linear color to use for an illuminance sample |
+| Option               | Default  | Description                                                                                    |
+| -------------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `view`               | `"wall"` | Either `"wall"`, or `"floor"` to look straight down from the light                             |
+| `distance`           | 1        | Distance from the light to the surface                                                         |
+| `viewWidth`          | 4        | Width of the visible area of the surface                                                       |
+| `horizontalAngle`    | 270      | Horizontal angle that the wall is at, or that is at the top when rendering a floor, in degrees |
+| `convertSampleToRGB` | Gray     | Returns the linear color to use for an illuminance sample                                      |
 
 ### Sampling
 

@@ -158,6 +158,62 @@ describe("renderToCanvas", () => {
     },
   );
 
+  it.each([
+    { horizontalAngle: 0, top: 0, right: 270, bottom: 180, left: 90 },
+    { horizontalAngle: 90, top: 90, right: 0, bottom: 270, left: 180 },
+    { horizontalAngle: 270, top: 270, right: 180, bottom: 90, left: 0 },
+  ])(
+    "renders a floor with horizontal angle $horizontalAngle at the top",
+    ({ horizontalAngle, top, right, bottom, left }) => {
+      const source = createIesDocument([0, 90, 180, 270]);
+      const sampler = IESNA.createSampler(IESNA.parse(source));
+
+      // The pixels next to the center are 2 along the floor, which is 2 below
+      const samples: number[] = [];
+      render(
+        source,
+        {
+          view: "floor",
+          horizontalAngle,
+          distance: 2,
+          viewWidth: 6,
+          convertSampleToRGB: (_, illuminance) => {
+            samples.push(illuminance);
+            return [0, 0, 0];
+          },
+        },
+        [3, 3],
+      );
+
+      const expected = (horizontal: number): unknown =>
+        expect.closeTo(
+          (sampler.candela({ vertical: 45, horizontal }) / 8) * Math.SQRT1_2,
+        );
+
+      expect([samples[1], samples[5], samples[7], samples[3]]).toEqual([
+        expected(top),
+        expected(right),
+        expected(bottom),
+        expected(left),
+      ]);
+      expect(samples[4]).toBeCloseTo(
+        sampler.candela({ vertical: 0, horizontal: 0 }) / 4,
+      );
+    },
+  );
+
+  it("lights a floor from directly above", () => {
+    // Only has light within 10 degrees of straight down
+    const spotlight = uniformLight.replace("\n0 180\n", "\n0 10\n");
+
+    const floor = render(spotlight, { view: "floor" }, [11, 11]);
+    expect(floor(5, 5)).toEqual([255, 255, 255]);
+    expect(floor(0, 0)).toEqual([0, 0, 0]);
+
+    const wall = render(spotlight, { view: "wall" }, [11, 11]);
+    expect(wall(5, 5)).toEqual([0, 0, 0]);
+  });
+
   it("renders a light with no output as black", () => {
     const pixel = render(uniformLight.replace("\n10 10\n", "\n0 0\n"));
 
@@ -182,6 +238,12 @@ describe("renderToCanvas", () => {
     { horizontalAngle: NaN },
   ])("rejects options %j", (options) => {
     expect(() => render(uniformLight, options)).toThrow(RangeError);
+  });
+
+  it("rejects an unknown view", () => {
+    const view = "ceiling" as "floor";
+
+    expect(() => render(uniformLight, { view })).toThrow(RangeError);
   });
 
   it("rejects photometric data that can't be sampled", () => {
