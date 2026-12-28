@@ -82,6 +82,10 @@ The light is at the origin, and its axes are:
 | `-x`      | 90°            | 180°             |
 | `+z`      | 90°            | 270°             |
 
+These axes are right-handed, the same as three.js, and horizontal angles increase
+counterclockwise when seen from above. For left-handed axes with `+y` up, such as
+Unity's, negate `z` so that the light isn't mirrored.
+
 ### Reading documents
 
 `IESNA.parse()` returns all of the information in the document. Header names are
