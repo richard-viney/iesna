@@ -30,7 +30,7 @@ export function renderToCanvas({
 
   const width = canvas.width;
   const height = canvas.height;
-  const imageData = context.getImageData(0, 0, width, height);
+  const imageData = context.createImageData(width, height);
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
