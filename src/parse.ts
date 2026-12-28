@@ -73,11 +73,7 @@ function readDocumentHeaders(lines: string[]): {
 
     more = [];
 
-    if (!(header in headers)) {
-      headers[header] = [{ value, more }];
-    } else {
-      headers[header].push({ value, more });
-    }
+    (headers[header] ??= []).push({ value, more });
   }
 
   return { headers, labels };

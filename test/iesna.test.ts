@@ -511,4 +511,13 @@ unexpected text
       "at least two vertical angles are required",
     );
   });
+
+  it("returns undefined for headers that aren't in the document", () => {
+    const { headers } = IESNA.parse(
+      createIesDocument([0]).replace("TILT", "[MANUFAC] Acme\nTILT"),
+    );
+
+    expect(headers.MANUFAC?.[0].value).toBe("Acme");
+    expect(headers.LAMP?.[0].value).toBeUndefined();
+  });
 });
