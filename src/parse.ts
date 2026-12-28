@@ -300,7 +300,7 @@ function standardizeHorizontalAngles270(data: IesData): void {
 // degrees is larger than the preceding step then other planes are missing too,
 // and the sweep can't be closed without making up data.
 function isMissingHorizontalAngle360(data: IesData): boolean {
-  const { goniometerType, horizontalAngles } = data.photometricData;
+  const { horizontalAngles } = data.photometricData;
   const lastAngle = horizontalAngles[horizontalAngles.length - 1];
   const lastStep = lastAngle - horizontalAngles[horizontalAngles.length - 2];
 
@@ -308,7 +308,6 @@ function isMissingHorizontalAngle360(data: IesData): boolean {
   const tolerance = 0.1;
 
   return (
-    goniometerType === 1 &&
     horizontalAngles[0] === 0 &&
     lastAngle < 360 &&
     360 - lastAngle <= lastStep + tolerance
@@ -326,12 +325,12 @@ function standardizeHorizontalAngles360(data: IesData): void {
   data.photometricData.candela.push(data.photometricData.candela[0]);
 }
 
-// Some IES documents contain incomplete horizontal angles. This includes
+// Some Type C IES documents contain incomplete horizontal angles. This includes
 // documents that only sweep 90 degrees horizontal and others that only contain
 // a single horizontal sweep. This function standardizes the passed IES document
 // to include a complete 360 degree horizontal sweep.
 function standardizeHorizontalAngles(data: IesData): void {
-  const { goniometerType, horizontalAngles } = data.photometricData;
+  const { horizontalAngles } = data.photometricData;
   const firstHorizontalAngle = horizontalAngles[0];
   const lastHorizontalAngle = horizontalAngles[horizontalAngles.length - 1];
 
@@ -341,19 +340,15 @@ function standardizeHorizontalAngles(data: IesData): void {
     standardizeHorizontalAngles90(data);
   } else if (lastHorizontalAngle === 180) {
     standardizeHorizontalAngles180(data);
-  } else if (
-    goniometerType === 1 &&
-    firstHorizontalAngle === 90 &&
-    lastHorizontalAngle === 270
-  ) {
+  } else if (firstHorizontalAngle === 90 && lastHorizontalAngle === 270) {
     standardizeHorizontalAngles270(data);
   } else if (isMissingHorizontalAngle360(data)) {
     standardizeHorizontalAngles360(data);
   } else if (lastHorizontalAngle !== 360) {
     throw Error(
       `iesna: unsupported horizontal angles from ${firstHorizontalAngle} to ${lastHorizontalAngle}, ` +
-        "expected a final angle of 0/90/180/360, or for Type C either 90 to " +
-        "270 or a full sweep missing only the 360 degree plane",
+        "expected a final angle of 0/90/180/360, 90 to 270, or a full sweep " +
+        "missing only the 360 degree plane",
     );
   }
 }
@@ -361,12 +356,21 @@ function standardizeHorizontalAngles(data: IesData): void {
 /**
  * Parses the given IES document into an IesData object. Throws an exception if
  * an error occurs.
+ *
+ * Type C photometric data is expanded to a full 360 degree horizontal sweep.
+ * Type A and Type B photometric data is returned exactly as it is in the
+ * document, and can't be sampled or rendered.
  */
 export function parse(source: string): IesData {
   const iesDocument = readDocument(source);
   const iesData = parseIesData(iesDocument);
 
-  standardizeHorizontalAngles(iesData);
+  const { goniometerType } = iesData.photometricData;
+  if (goniometerType === 1) {
+    standardizeHorizontalAngles(iesData);
+  } else if (goniometerType !== 2 && goniometerType !== 3) {
+    throw Error(`iesna: unknown goniometer type ${goniometerType}`);
+  }
 
   return iesData;
 }

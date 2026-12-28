@@ -11,7 +11,8 @@ function radiansToDegrees(radians: number): number {
 /**
  * Returns the light intensity in the IES volume at the given coordinate
  * relative to the light. The resulting intensity is found by bilinear
- * interpolation of nearby samples.
+ * interpolation of nearby samples. Throws an exception if the IES data isn't
+ * Type C.
  */
 export function sample({
   iesData,
@@ -24,6 +25,10 @@ export function sample({
   y: number;
   z: number;
 }): number {
+  if (iesData.photometricData.goniometerType !== 1) {
+    throw Error("iesna: only Type C photometric data can be sampled");
+  }
+
   // Convert cartesian coordinate to polar coordinates. An azimuth of 360 degrees
   // is wrapped to 0 as they are the same direction.
   const distance = Math.sqrt(x * x + y * y + z * z);

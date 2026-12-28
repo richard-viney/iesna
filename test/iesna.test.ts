@@ -146,14 +146,6 @@ describe("IESNA", () => {
     );
   });
 
-  it.each([2, 3])("rejects a 0-270 sweep with goniometer type %i", (type) => {
-    const source = typeC0270.data.replace("91 4 1 2", `91 4 ${type} 2`);
-
-    expect(() => IESNA.parse(source)).toThrow(
-      "unsupported horizontal angles from 0 to 270,",
-    );
-  });
-
   it("reflects a 90-270 horizontal sweep about the 90-270 plane", () => {
     const { photometricData } = IESNA.parse(typeC90270.data);
 
@@ -203,14 +195,6 @@ TILT=NONE
     const z = radius * Math.sin(azimuth);
     expect(IESNA.sample({ iesData, x, y: 0.5, z: -z })).toBeCloseTo(25);
     expect(IESNA.sample({ iesData, x, y: 0.5, z })).toBeCloseTo(35);
-  });
-
-  it.each([2, 3])("rejects a 90-270 sweep with goniometer type %i", (type) => {
-    const source = typeC90270.data.replace("181 3 1 2", `181 3 ${type} 2`);
-
-    expect(() => IESNA.parse(source)).toThrow(
-      "unsupported horizontal angles from 90 to 270,",
-    );
   });
 
   it("samples the 0/360 degree horizontal seam", () => {
@@ -274,5 +258,32 @@ ${angles.map(() => row).join("\n")}`).photometricData;
     const source = createIesDocument([0]).replace("=NONE", "=Lamp.tlt");
 
     expect(IESNA.parse(source).tilt).toBe("Lamp.tlt");
+  });
+
+  it.each([2, 3])("parses but doesn't sample goniometer type %i", (type) => {
+    const angles = [-90, 0, 90];
+    const iesData = IESNA.parse(
+      createIesDocument(angles).replace("2 3 1 2", `2 3 ${type} 2`),
+    );
+
+    expect(iesData.photometricData).toEqual({
+      goniometerType: type,
+      verticalAngles: [0, 90],
+      horizontalAngles: angles,
+      candela: [
+        [10, 10],
+        [20, 20],
+        [30, 30],
+      ],
+    });
+    expect(() => IESNA.sample({ iesData, x: 1, y: 1, z: 1 })).toThrow(
+      "only Type C photometric data can be sampled",
+    );
+  });
+
+  it("rejects an unknown goniometer type", () => {
+    const source = createIesDocument([0]).replace("2 1 1 2", "2 1 4 2");
+
+    expect(() => IESNA.parse(source)).toThrow("unknown goniometer type 4");
   });
 });
