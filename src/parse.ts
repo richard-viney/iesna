@@ -63,8 +63,7 @@ function readHeaders(reader: LineReader): {
   headers: IesHeaders;
   labels: string[];
 } {
-  // There is no prototype so that any header name is safe to use as a key
-  const headers = Object.create(null) as IesHeaders;
+  const headers: IesHeaders = {};
   const labels: string[] = [];
 
   let more: string[] | undefined = undefined;
@@ -86,7 +85,9 @@ function readHeaders(reader: LineReader): {
       continue;
     }
 
-    const header = result[1].trim();
+    // Header names aren't case-sensitive. This also means that they can't clash with
+    // properties that all objects have, e.g. 'constructor'.
+    const header = result[1].trim().toUpperCase();
     const value = result[2].trim();
 
     // The 'MORE' header adds information to the previous value. It's treated as

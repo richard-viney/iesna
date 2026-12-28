@@ -108,9 +108,9 @@ export type IesTilt =
     };
 
 /**
- * Describes the headers in an IES document. Each header can be multi-valued and
- * each value can optionally have associated 'MORE' information as well. Headers
- * that aren't in the document are undefined.
+ * Describes the headers in an IES document. Names are always uppercase. Each header
+ * can be multi-valued and each value can optionally have associated 'MORE'
+ * information as well. Headers that aren't in the document are undefined.
  */
 export type IesHeaders = Record<
   string,

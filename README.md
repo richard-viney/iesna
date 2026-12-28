@@ -83,9 +83,9 @@ The light is at the origin, and its axes are:
 
 ### Reading documents
 
-`IESNA.parse()` returns all of the information in the document. Headers are lists
-because they can appear more than once, and are undefined if they aren't in the
-document:
+`IESNA.parse()` returns all of the information in the document. Header names are
+always uppercase. Headers are lists because they can appear more than once, and are
+undefined if they aren't in the document:
 
 ```ts
 const manufacturer = iesData.headers.MANUFAC?.[0].value;
@@ -116,14 +116,14 @@ const manufacturer = iesData.headers.MANUFAC?.[0].value;
   at any angle.
 - These fields in `IesData` have changed:
 
-  | v2                               | v3                                                |
-  | -------------------------------- | ------------------------------------------------- |
-  | `photometricData.goniometerType` | `photometricData.photometricType`, e.g. `"C"`     |
-  | `units`                          | `"feet"` or `"meters"`                            |
-  | `dim`                            | `luminousOpening`                                 |
-  | `tilt`                           | An object, e.g. `{ type: "none" }`                |
-  | `version`                        | Can be undefined                                  |
-  | `headers`                        | Headers that aren't in the document are undefined |
+  | v2                               | v3                                                    |
+  | -------------------------------- | ----------------------------------------------------- |
+  | `photometricData.goniometerType` | `photometricData.photometricType`, e.g. `"C"`         |
+  | `units`                          | `"feet"` or `"meters"`                                |
+  | `dim`                            | `luminousOpening`                                     |
+  | `tilt`                           | An object, e.g. `{ type: "none" }`                    |
+  | `version`                        | Can be undefined                                      |
+  | `headers`                        | Uppercase names, and undefined if not in the document |
 
 - `renderToCanvas()` no longer has a `zoom` option. Use `viewWidth`, which is in
   the same units as `distance`. To render the same area as v2, use

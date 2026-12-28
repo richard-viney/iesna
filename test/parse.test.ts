@@ -216,8 +216,8 @@ unexpected text
         ],
       ],
       ["MANUFAC", [{ value: "Acme [NZ] Ltd", more: [] }]],
-      ["constructor", [{ value: "a", more: [] }]],
-      ["__proto__", [{ value: "b", more: [] }]],
+      ["CONSTRUCTOR", [{ value: "a", more: [] }]],
+      ["__PROTO__", [{ value: "b", more: [] }]],
     ]);
     expect(labels).toEqual(["unexpected text"]);
     expect(tilt).toEqual({ type: "none" });
@@ -237,6 +237,22 @@ unexpected text
     const source = createIesDocument([0]).replace("IESNA:LM-63-1995", version);
 
     expect(IESNA.parse(source)).toMatchObject({ version, labels: [] });
+  });
+
+  it("ignores the case of header names", () => {
+    const { headers } = IESNA.parse(
+      createIesDocument([0]).replace(
+        "TILT",
+        "[Manufac] Acme\n[more] Ltd\n[MANUFAC] Other\nTILT",
+      ),
+    );
+
+    expect(headers).toEqual({
+      MANUFAC: [
+        { value: "Acme", more: ["Ltd"] },
+        { value: "Other", more: [] },
+      ],
+    });
   });
 
   it("returns MORE as a label when there is no previous header", () => {
